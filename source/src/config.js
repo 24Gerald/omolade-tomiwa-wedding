@@ -4,12 +4,7 @@ export const DATE_ISO = '2027-02-27T13:00:00+01:00'
 export const DATE_TEXT = 'Saturday, 27 February 2027'
 export const VENUE = { name: 'Funplex Resort', area: 'CMD Road, Magodo, Lagos', note: 'Directions and parking details will be shared closer to the day.' }
 
-export const ORDER = [
-  { time: '1:00 PM', title: 'White wedding', note: 'The vows.' },
-  { time: '2:30 PM', title: 'Mocktails, meet and greet', note: 'Say hello, take pictures, play games, find your table.' },
-  { time: '3:30 PM', title: 'Reception', note: 'Food, toasts, dancing.' },
-  { time: '7:00 PM', title: 'After party', note: 'Shoes off.' }
-]
+// The running order lives in access.js, beside the tier rules that select from it.
 
 // "A peep into our life". src: null shows a placeholder until the real photo arrives.
 export const PHOTOS = [

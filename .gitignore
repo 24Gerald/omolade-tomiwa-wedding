@@ -1,0 +1,9 @@
+node_modules/
+dist/
+
+# Dev-only symlink: lets the Vite dev server (which runs from source/) serve the
+# photos that live at the repository root. Not part of the build.
+source/public/
+
+.DS_Store
+*.log

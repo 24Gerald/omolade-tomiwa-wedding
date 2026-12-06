@@ -3,7 +3,9 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import qrcode from 'qrcode-generator'
-import { COUPLE, DATE_ISO, DATE_TEXT, VENUE, ORDER, PHOTOS, GIFTS, PROPOSAL_VIDEO, PROPOSAL_POSTER, NIGHT_PHOTOS, ENTRANCE_PHOTO, naira } from './config'
+import { COUPLE, DATE_ISO, DATE_TEXT, VENUE, PHOTOS, GIFTS, PROPOSAL_VIDEO, PROPOSAL_POSTER, NIGHT_PHOTOS, ENTRANCE_PHOTO, naira } from './config'
+import { eventsFor } from './access'
+import { loadGuest } from './guest'
 import { scroll, useUI } from './store'
 import { register, give, myPass, watch, canEdit } from './data'
 import { placeholderPhoto } from './paint'
@@ -91,14 +93,17 @@ function Film() {
     </div></section>)
 }
 
-function Day() {
+function Day({ guest }) {
+  // Only this guest's events are rendered. Anything earlier in the day never
+  // enters the DOM — hiding it with CSS would still ship it to them.
+  const events = eventsFor(guest?.entryPoint)
   return (
     <section id="day" className="sec"><div className="wrap">
       <span className="eyebrow" data-reveal>The day</span>
       <Split as="h2" className="h2 big" text={DATE_TEXT} />
       <p className="lede" data-reveal>{VENUE.name}, {VENUE.area}. <span className="muted">{VENUE.note}</span></p>
       <Countdown />
-      <ol className="order">{ORDER.map((o, i) => <li key={i} data-reveal><time>{o.time}</time><div><h3>{o.title}</h3><p className="muted">{o.note}</p></div></li>)}</ol>
+      <ol className="order">{events.map(e => <li key={e.id} data-reveal><time>{e.time}</time><div><h3>{e.title}</h3><p className="muted">{e.note}</p></div></li>)}</ol>
     </div></section>)
 }
 
@@ -210,6 +215,25 @@ function Dashboard({ raised }) {
     </div></div>)
 }
 
+// Shown to anyone without a usable invite code. A missing code and an unrecognised
+// code land here identically, so nobody can tell a near-miss from a miss and probe
+// for someone else's. It names the couple and the date and stops there — no times,
+// no running order, nothing about who else was invited.
+function InviteNeeded() {
+  return (
+    <main className="no-gl">
+      <section className="sec hero invite-needed">
+        <div className="hero-top"><span className="eyebrow">Together with their families</span></div>
+        <h1 className="names"><span className="n1">{COUPLE.bride}</span><span className="amp">&amp;</span><span className="n2">{COUPLE.groom}</span></h1>
+        <div className="hero-foot">
+          <span>{DATE_TEXT}</span>
+          <span>{VENUE.area}</span>
+        </div>
+        <p className="lede">This one is by invitation. Open the invitation link we sent you, and everything you need will be waiting there.</p>
+      </section>
+    </main>)
+}
+
 function confetti() {
   if (reduced) return
   const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90'; document.body.appendChild(c)
@@ -221,10 +245,15 @@ function confetti() {
 export default function App() {
   const [gl] = useState(() => !reduced && glOK())
   const [hash, setHash] = useState(location.hash); const [owner, setOwner] = useState(false)
+  // undefined while loading, null when there is no usable invite code.
+  const [guest, setGuest] = useState(undefined)
+  useEffect(() => { loadGuest().then(setGuest, () => setGuest(null)) }, [])
   useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); canEdit().then(setOwner); if (!gl) useUI.getState().setReady(true); return () => removeEventListener('hashchange', f) }, [gl])
   const raised = useRaised(); const setOpen = useUI(s => s.setGiftOpen)
   useReveals()
   if (hash === '#dashboard' && owner) return <Dashboard raised={raised} />
+  if (guest === undefined) return null // still loading; the loader covers this
+  if (!guest) return <InviteNeeded />
   return (
     <>
       <SmoothScroll />
@@ -244,7 +273,7 @@ export default function App() {
         </section>
         <Life gl={gl} />
         <Film />
-        <Day />
+        <Day guest={guest} />
         <GiftRoom gl={gl} raised={raised} />
         <Register />
         <footer className="foot"><span>{COUPLE.monogram}</span><span>{DATE_TEXT}</span></footer>
