@@ -29,6 +29,19 @@ describe('the guest page', () => {
     expect(screen.queryByText('1:00 PM')).not.toBeInTheDocument()
   })
 
+  it('ends the day at the reception for a guest not invited to the after party', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'church', afterparty: false }))
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: /white wedding/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /reception/i })).toBeInTheDocument()
+    expect(screen.queryByText(/after party/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('7:00 PM')).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /after party/i })).not.toBeInTheDocument()
+    // The after party was the only event with its own dress code.
+    expect(screen.queryByText(/wear anything/i)).not.toBeInTheDocument()
+  })
+
   it('gives a church guest the colour theme for the day, and free rein at the after party', async () => {
     loadGuest.mockResolvedValue(guest({ entryPoint: 'church' }))
     render(<App />)

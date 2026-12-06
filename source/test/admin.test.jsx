@@ -65,6 +65,7 @@ describe('the admin area', () => {
       render(<App />)
       await screen.findByText('Ada Obi')
 
+      await user.click(screen.getByRole('button', { name: /new guest/i }))
       await user.type(screen.getByLabelText(/full name/i), 'Ngozi Udo')
       await user.type(screen.getByLabelText(/email/i), 'ngozi@example.com')
       await user.selectOptions(screen.getByLabelText(/invited from/i), 'reception')
@@ -73,6 +74,58 @@ describe('the admin area', () => {
       expect(addGuest).toHaveBeenCalledWith(expect.objectContaining({
         name: 'Ngozi Udo', email: 'ngozi@example.com', entryPoint: 'reception'
       }))
+    })
+
+    it('can invite a guest to the church and reception but not the after party', async () => {
+      addGuest.mockResolvedValue({ id: '5' })
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Ada Obi')
+
+      await user.click(screen.getByRole('button', { name: /new guest/i }))
+      await user.type(screen.getByLabelText(/full name/i), 'Ngozi Udo')
+      await user.selectOptions(screen.getByLabelText(/invited from/i), 'church')
+      await user.click(screen.getByRole('checkbox', { name: /after party/i }))
+      await user.click(screen.getByRole('button', { name: /add guest/i }))
+
+      expect(addGuest).toHaveBeenCalledWith(expect.objectContaining({
+        name: 'Ngozi Udo', entryPoint: 'church', afterparty: false
+      }))
+    })
+
+    it('says how far through the day each guest is invited', async () => {
+      listGuests.mockResolvedValue([
+        { id: '1', code: 'a1', name: 'All Day', entryPoint: 'church', afterparty: true, rsvp: 'pending', rsvpEvents: [] },
+        { id: '2', code: 'b2', name: 'Leaves Early', entryPoint: 'church', afterparty: false, rsvp: 'pending', rsvpEvents: [] },
+        { id: '3', code: 'c3', name: 'Late Only', entryPoint: 'afterparty', afterparty: true, rsvp: 'pending', rsvpEvents: [] }
+      ])
+      render(<App />)
+
+      expect(await screen.findByText(/white wedding through after party/i)).toBeInTheDocument()
+      expect(screen.getByText(/white wedding through reception/i)).toBeInTheDocument()
+      expect(screen.getByText(/after party only/i)).toBeInTheDocument()
+    })
+
+    it('searches by name, email and tier', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Ada Obi')
+
+      await user.type(screen.getByRole('searchbox'), 'chidi')
+
+      expect(screen.getByText('Chidi Eze')).toBeInTheDocument()
+      expect(screen.queryByText('Ada Obi')).not.toBeInTheDocument()
+      expect(screen.queryByText('Bem Tar')).not.toBeInTheDocument()
+    })
+
+    it('says so plainly when a search matches nobody', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Ada Obi')
+
+      await user.type(screen.getByRole('searchbox'), 'zzzz')
+
+      expect(screen.getByText(/no guest matches/i)).toBeInTheDocument()
     })
 
     it('builds an invite link from the one URL function', async () => {

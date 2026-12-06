@@ -1,10 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations } from './admin-data'
 import { COUPLE } from './config'
 import { EVENTS, ENTRY_POINTS, eventsFor } from './access'
 import { inviteUrl } from './guest'
 
-const TIER_LABEL = { church: 'From the church', reception: 'From the reception', afterparty: 'After party only' }
+const TIER_LABEL = { church: 'The church', reception: 'The reception', afterparty: 'After party only' }
+
+/**
+ * How far through the day this guest is invited, as a phrase.
+ *
+ * Reads from their entry point, not the first event that happens to be open:
+ * the cocktail opens for reception guests but nobody is invited *to* it, so
+ * "Reception through After party" is the truth and "Mocktails, meet and greet
+ * through After party" is noise.
+ */
+function spanLabel(guest) {
+  const open = eventsFor(guest)
+  if (!open.length) return 'Not invited'
+  const entry = EVENTS.find(e => e.id === guest.entryPoint) || open[0]
+  const last = open[open.length - 1]
+  return entry.id === last.id ? `${entry.title} only` : `${entry.title} through ${last.title}`
+}
 
 function SignIn({ onDone }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
@@ -17,120 +33,152 @@ function SignIn({ onDone }) {
   }
   return (
     <div className="admin-gate">
-      <form className="form" onSubmit={submit}>
-        <span className="eyebrow">{COUPLE.monogram} &middot; Admin</span>
-        <h1 className="h3">Sign in</h1>
-        <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
-        <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
+      <form className="gate-card" onSubmit={submit}>
+        <p className="admin-mark">{COUPLE.monogram}</p>
+        <h1 className="gate-title">The guest list</h1>
+        <label className="field">Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
+        <label className="field">Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {err && <p className="note err">{err}</p>}
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </div>)
 }
 
-// The number the whole project exists for. Counted from what guests actually
-// ticked, not from who was invited — the gap between those two is the point.
+// The headcount is why this page exists, so it gets the one bold gesture:
+// the oversized display numerals the countdown already uses on the guest side.
+// Counted from what guests ticked, never from who was invited.
 function Headcount({ guests }) {
   const coming = guests.filter(g => g.rsvp === 'yes')
-  const perEvent = EVENTS.map(ev => ({
-    ...ev,
-    n: coming.filter(g => (g.rsvpEvents || []).includes(ev.id)).length
-  }))
+  const perEvent = EVENTS.map(ev => ({ ...ev, n: coming.filter(g => (g.rsvpEvents || []).includes(ev.id)).length }))
   const totals = [
     { id: 'invited', label: 'Invited', n: guests.length },
     { id: 'coming', label: 'Coming', n: coming.length },
     { id: 'declined', label: 'Declined', n: guests.filter(g => g.rsvp === 'no').length },
-    { id: 'pending', label: 'No reply yet', n: guests.filter(g => !g.rsvp || g.rsvp === 'pending').length }
+    { id: 'pending', label: 'No reply', n: guests.filter(g => !g.rsvp || g.rsvp === 'pending').length }
   ]
   return (
-    <section className="admin-sec" aria-label="Headcount">
-      <h2 className="h3">Headcount</h2>
+    <section className="heads" aria-label="Headcount">
+      <h2 className="sec-title">Plates to lay</h2>
       <ul className="tally">
-        {perEvent.map(e => (
-          <li key={e.id} aria-label={e.title}><b>{e.n}</b><span>{e.title}</span></li>
-        ))}
+        {perEvent.map(e => <li key={e.id} aria-label={e.title}><b>{e.n}</b><span>{e.title}</span></li>)}
       </ul>
-      <ul className="tally muted-tally">
-        {totals.map(t => (
-          <li key={t.id} aria-label={t.label}><b>{t.n}</b><span>{t.label}</span></li>
-        ))}
+      <ul className="tally small">
+        {totals.map(t => <li key={t.id} aria-label={t.label}><b>{t.n}</b><span>{t.label}</span></li>)}
       </ul>
     </section>)
 }
 
-function AddGuest({ onAdded }) {
+function AddGuest({ onAdded, onCancel }) {
   const [name, setName] = useState(''); const [email, setEmail] = useState('')
   const [phone, setPhone] = useState(''); const [entryPoint, setEntryPoint] = useState('reception')
+  const [afterparty, setAfterparty] = useState(true)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+  // Someone whose day *starts* at the after party is necessarily invited to it.
+  const lateOnly = entryPoint === 'afterparty'
+
   async function submit(e) {
     e.preventDefault(); setErr(''); setBusy(true)
     try {
-      await addGuest({ name: name.trim(), email: email.trim().toLowerCase() || null, phone: phone.trim() || null, entryPoint })
+      await addGuest({
+        name: name.trim(),
+        email: email.trim().toLowerCase() || null,
+        phone: phone.trim() || null,
+        entryPoint,
+        afterparty: lateOnly ? true : afterparty
+      })
       setName(''); setEmail(''); setPhone(''); onAdded()
     } catch { setErr("That didn't save. Check your connection and try again.") }
     setBusy(false)
   }
+
   return (
-    <form className="add-guest" onSubmit={submit}>
-      <label>Full name<input value={name} onChange={e => setName(e.target.value)} required /></label>
-      <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Optional" /></label>
-      <label>Phone<input value={phone} onChange={e => setPhone(e.target.value)} placeholder="For WhatsApp" /></label>
-      <label>Invited from
+    <form className="add-card" onSubmit={submit}>
+      <label className="field">Full name<input value={name} onChange={e => setName(e.target.value)} required autoFocus /></label>
+      <label className="field">Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Optional" /></label>
+      <label className="field">Phone<input value={phone} onChange={e => setPhone(e.target.value)} placeholder="For WhatsApp" /></label>
+      <label className="field">Invited from
         <select value={entryPoint} onChange={e => setEntryPoint(e.target.value)}>
           {ENTRY_POINTS.map(t => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
         </select>
       </label>
-      <button className="btn" disabled={busy}>{busy ? 'Adding…' : 'Add guest'}</button>
+      <label className="field check">
+        <input type="checkbox" checked={lateOnly ? true : afterparty} disabled={lateOnly}
+          onChange={e => setAfterparty(e.target.checked)} />
+        After party
+      </label>
+      <div className="add-actions">
+        <button type="button" className="btn line dark" onClick={onCancel}>Cancel</button>
+        <button className="btn" disabled={busy}>{busy ? 'Adding…' : 'Add guest'}</button>
+      </div>
       {err && <p className="note err">{err}</p>}
     </form>)
 }
 
-// WhatsApp carries most Lagos wedding invitations, so it gets equal billing with
-// email rather than being a fallback.
+// WhatsApp carries most Lagos wedding invitations, so it sits beside email
+// rather than behind it.
 function whatsappMessage(guest) {
-  return `Hi ${guest.name.split(' ')[0]}, you're invited to ${COUPLE.bride} & ${COUPLE.groom}'s wedding. `
-    + `Everything you need — the running order, what to wear and your entry pass — is here: ${inviteUrl(guest.code)}`
+  return `Hi ${guest.name.split(' ')[0]}, you're invited to ${COUPLE.bride} and ${COUPLE.groom}'s wedding. `
+    + `The running order, what to wear and your entry pass are all here: ${inviteUrl(guest.code)}`
 }
 
-function GuestTable({ guests, onChanged }) {
+const REPLY = { yes: 'Coming', no: 'Declined' }
+
+function GuestRow({ guest, copied, onCopy }) {
+  return (
+    <li className="guest">
+      <div className="g-who">
+        <p className="g-name">{guest.name}</p>
+        <p className="g-span">{spanLabel(guest)}</p>
+      </div>
+      <p className={'g-reply is-' + (guest.rsvp || 'pending')}>{REPLY[guest.rsvp] || 'No reply'}</p>
+      <p className="g-contact">{guest.email || guest.phone || <span className="dim">No contact yet</span>}</p>
+      <div className="g-actions">
+        <button className="btn line dark small" onClick={() => onCopy('l' + guest.id, inviteUrl(guest.code))}>
+          {copied === 'l' + guest.id ? 'Copied' : 'Copy link'}
+        </button>
+        <button className="btn line dark small" onClick={() => onCopy('w' + guest.id, whatsappMessage(guest))}>
+          {copied === 'w' + guest.id ? 'Copied' : 'WhatsApp'}
+        </button>
+        {guest.inviteSentAt && <span className="g-sent">Sent</span>}
+      </div>
+    </li>)
+}
+
+function Guests({ guests, onChanged }) {
+  const [query, setQuery] = useState('')
+  const [adding, setAdding] = useState(false)
   const [copied, setCopied] = useState('')
+
   const copy = async (key, text) => {
     await navigator.clipboard.writeText(text)
     setCopied(key); setTimeout(() => setCopied(''), 1600)
   }
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return guests
+    return guests.filter(g => [g.name, g.email, g.phone, TIER_LABEL[g.entryPoint], spanLabel(g)]
+      .some(v => v && v.toLowerCase().includes(q)))
+  }, [guests, query])
+
   return (
-    <section className="admin-sec" aria-label="Guests">
-      <h2 className="h3">Guests</h2>
-      <AddGuest onAdded={onChanged} />
-      <div className="tablewrap">
-        <table>
-          <thead><tr><th>Name</th><th>Invited to</th><th>Reply</th><th>Coming to</th><th>Contact</th><th>Invite</th></tr></thead>
-          <tbody>
-            {guests.map(g => {
-              const going = eventsFor(g.entryPoint).filter(e => (g.rsvpEvents || []).includes(e.id))
-              return (
-                <tr key={g.id}>
-                  <td>{g.name}</td>
-                  <td>{TIER_LABEL[g.entryPoint] || g.entryPoint}</td>
-                  <td className={'reply reply-' + (g.rsvp || 'pending')}>
-                    {g.rsvp === 'yes' ? 'Coming' : g.rsvp === 'no' ? 'Declined' : 'No reply'}
-                  </td>
-                  <td>{g.rsvp === 'yes' ? going.map(e => e.title).join(', ') : '—'}</td>
-                  <td>{g.email || g.phone || <span className="muted">No contact</span>}</td>
-                  <td className="row-actions">
-                    <button className="btn line dark small" onClick={() => copy('l' + g.id, inviteUrl(g.code))}>
-                      {copied === 'l' + g.id ? 'Copied' : 'Copy link'}
-                    </button>
-                    <button className="btn line dark small" onClick={() => copy('w' + g.id, whatsappMessage(g))}>
-                      {copied === 'w' + g.id ? 'Copied' : 'WhatsApp'}
-                    </button>
-                    {g.inviteSentAt && <span className="sent">Sent</span>}
-                  </td>
-                </tr>)
-            })}
-          </tbody>
-        </table>
+    <section className="guest-list" aria-label="Guests">
+      <div className="list-head">
+        <h2 className="sec-title">{guests.length} guests</h2>
+        <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+          placeholder="Search by name, email or tier" aria-label="Search guests" />
+        {!adding && <button className="btn" onClick={() => setAdding(true)}>New guest</button>}
       </div>
+
+      {adding && <AddGuest onAdded={() => { setAdding(false); onChanged() }} onCancel={() => setAdding(false)} />}
+
+      {shown.length === 0
+        ? <p className="empty">{guests.length === 0
+            ? 'No guests yet. Add the first one and their invitation link appears here.'
+            : `No guest matches “${query}”.`}</p>
+        : <ul className="guests">
+            {shown.map(g => <GuestRow key={g.id} guest={g} copied={copied} onCopy={copy} />)}
+          </ul>}
     </section>)
 }
 
@@ -156,19 +204,19 @@ function SendDialog({ guests, onClose, onSent }) {
   return (
     <div className="modal" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="sheet" role="dialog" aria-label="Send invitations">
-        <span className="eyebrow">Send invitations</span>
-        <label>Who
+        <h2 className="sheet-title">Send invitations</h2>
+        <label className="field">Who
           <select value={who} onChange={e => setWho(e.target.value)}>
             <option value="all">Everyone not yet invited</option>
             {ENTRY_POINTS.map(t => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
           </select>
         </label>
 
-        <p className="count-line"><b>{emailable.length} guests will be emailed.</b></p>
+        <p className="count-line">{emailable.length} guests will be emailed.</p>
         {whatsappOnly.length > 0 &&
-          <p className="note">{whatsappOnly.length} has no email address — send {whatsappOnly.length === 1 ? 'them' : 'those'} the WhatsApp message from the table instead.</p>}
+          <p className="note">{whatsappOnly.length} has no email address. Copy {whatsappOnly.length === 1 ? 'their' : 'the'} WhatsApp message from the list instead.</p>}
         {inTier.length !== notYetSent.length &&
-          <p className="muted">{inTier.length - notYetSent.length} already invited, and will be skipped.</p>}
+          <p className="dim">{inTier.length - notYetSent.length} already invited, and will be skipped.</p>}
 
         {err && <p className="note err">{err}</p>}
         {result && <p className="note">Sent {result.filter(r => r.status === 'sent').length} of {result.length}.</p>}
@@ -197,7 +245,7 @@ export default function Admin() {
   return (
     <div className="admin">
       <header className="admin-top">
-        <span className="eyebrow">{COUPLE.monogram} &middot; Admin</span>
+        <span className="admin-mark">{COUPLE.monogram}</span>
         <div className="row">
           <button className="btn small" onClick={() => setSending(true)}>Send invitations</button>
           <a className="btn line dark small" href="#">Back to the site</a>
@@ -205,7 +253,7 @@ export default function Admin() {
         </div>
       </header>
       <Headcount guests={guests} />
-      <GuestTable guests={guests} onChanged={refresh} />
+      <Guests guests={guests} onChanged={refresh} />
       {sending && <SendDialog guests={guests} onClose={() => setSending(false)} onSent={refresh} />}
     </div>)
 }

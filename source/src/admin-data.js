@@ -10,12 +10,13 @@ const DEV = import.meta.env.DEV
 const KEY = 'ot-admin-dev'
 
 const SEED = [
-  { id: '1', code: 'ada7f3k', name: 'Ada Obi', email: 'ada@example.com', phone: null, entryPoint: 'church', rsvp: 'yes', rsvpEvents: ['church', 'cocktail', 'reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
-  { id: '2', code: 'bem2k9x', name: 'Bem Tarka', email: null, phone: '+2348012345678', entryPoint: 'afterparty', rsvp: 'pending', rsvpEvents: [], inviteSentAt: null },
-  { id: '3', code: 'chi5m2p', name: 'Chidi Eze', email: 'chidi@example.com', phone: null, entryPoint: 'reception', rsvp: 'yes', rsvpEvents: ['reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
-  { id: '4', code: 'dami8q4', name: 'Dami Adeyemi', email: 'dami@example.com', phone: null, entryPoint: 'reception', rsvp: 'no', rsvpEvents: [], inviteSentAt: '2027-01-04T10:00:00Z' },
-  { id: '5', code: 'efe3w7n', name: 'Efe Okoro', email: 'efe@example.com', phone: null, entryPoint: 'church', rsvp: 'yes', rsvpEvents: ['church', 'reception'], inviteSentAt: null },
-  { id: '6', code: 'fun9d2s', name: 'Funke Bello', email: 'funke@example.com', phone: null, entryPoint: 'reception', rsvp: 'pending', rsvpEvents: [], inviteSentAt: null }
+  { id: '1', code: 'ada7f3k', name: 'Ada Obi', email: 'ada@example.com', phone: null, entryPoint: 'church', afterparty: true, rsvp: 'yes', rsvpEvents: ['church', 'cocktail', 'reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
+  { id: '2', code: 'bem2k9x', name: 'Bem Tarka', email: null, phone: '+2348012345678', entryPoint: 'afterparty', afterparty: true, rsvp: 'pending', rsvpEvents: [], inviteSentAt: null },
+  { id: '3', code: 'chi5m2p', name: 'Chidi Eze', email: 'chidi@example.com', phone: null, entryPoint: 'reception', afterparty: true, rsvp: 'yes', rsvpEvents: ['reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
+  // Aunt Dami is at the church and the reception, and goes home after it.
+  { id: '4', code: 'dami8q4', name: 'Dami Adeyemi', email: 'dami@example.com', phone: null, entryPoint: 'church', afterparty: false, rsvp: 'yes', rsvpEvents: ['church', 'reception'], inviteSentAt: '2027-01-04T10:00:00Z' },
+  { id: '5', code: 'efe3w7n', name: 'Efe Okoro', email: 'efe@example.com', phone: null, entryPoint: 'reception', afterparty: false, rsvp: 'no', rsvpEvents: [], inviteSentAt: null },
+  { id: '6', code: 'fun9d2s', name: 'Funke Bello', email: 'funke@example.com', phone: null, entryPoint: 'reception', afterparty: true, rsvp: 'pending', rsvpEvents: [], inviteSentAt: null }
 ]
 
 function devRead() {

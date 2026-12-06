@@ -24,8 +24,11 @@ export async function loadGuest() {
   // exists: ?i=demo-church, ?i=demo-reception, ?i=demo-afterparty.
   // import.meta.env.DEV is false in a production build, so this cannot ship.
   if (import.meta.env.DEV && code.startsWith('demo-')) {
-    const entryPoint = code.slice('demo-'.length)
-    return { code, name: 'Ada Obi', entryPoint, rsvp: 'pending' }
+    // ?i=demo-church, demo-reception, demo-afterparty, or demo-church-noafter
+    const rest = code.slice('demo-'.length)
+    const afterparty = !rest.endsWith('-noafter')
+    const entryPoint = afterparty ? rest : rest.slice(0, -'-noafter'.length)
+    return { code, name: 'Ada Obi', entryPoint, afterparty, rsvp: 'pending' }
   }
   // TODO: fetch guests/<code> from Supabase. No backend is configured yet, so
   // every other code reads as unrecognised.

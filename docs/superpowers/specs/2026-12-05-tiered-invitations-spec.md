@@ -36,17 +36,33 @@ confirm. Ushers scan a QR at each door and get a straight yes or no for that doo
 
 ### The access model
 
-Every guest has exactly one **entry point**, and everything from that point onward in
-the running order is open to them. No gaps, no à-la-carte combinations.
+Revised 6 December. Two things decide what a guest may attend.
 
-| Entry point | Open events |
-|---|---|
-| `church` | church (1:00 PM) → cocktail (2:30) → reception (3:30) → after-party (7:00) |
-| `reception` | cocktail (2:30) → reception (3:30) → after-party (7:00) |
-| `afterparty` | after-party (7:00) |
+**The entry point** says where their day starts, and everything from there runs on.
+A church guest always has the reception; there are no gaps in the middle.
+
+**The after-party is separate**, because it can be cut off the end on its own — some
+guests are at the church and the reception and are not invited onward. It is the only
+event that detaches, so it is a flag rather than a second tier.
+
+| Entry point | After-party | Open events |
+|---|---|---|
+| `church` | yes | church (1:00 PM) → cocktail (2:30) → reception (3:30) → after-party (7:00) |
+| `church` | no | church (1:00 PM) → cocktail (2:30) → reception (3:30) |
+| `reception` | yes | cocktail (2:30) → reception (3:30) → after-party (7:00) |
+| `reception` | no | cocktail (2:30) → reception (3:30) |
+| `afterparty` | — | after-party (7:00) |
 
 Cocktail is never an entry point — it is the gap between church and reception, and
 appears automatically for the two earlier tiers.
+
+The flag is **ignored** for a guest whose entry point is the after-party: they are
+invited to it by definition, so an accidental `false` cannot produce a guest invited
+to nothing. Absent means included; only an explicit `false` removes it.
+
+The admin states this as a phrase per guest — "White wedding through Reception",
+"Reception only" — read from the entry point rather than the first open event, so the
+incidental cocktail never leads the sentence.
 
 **One invite admits one person.** No plus-ones, no household invites.
 
@@ -167,7 +183,7 @@ hasn't opened their link yet, or someone the couple pointed at the site.
 
 Four tables in Postgres.
 
-- **`guests`** — `id`, `code` (the URL token), `name`, `email` (nullable), `phone` (nullable), `entry_point`, `rsvp`, `rsvp_events`, `rsvp_at`, `invite_sent_at`, `created_at`.
+- **`guests`** — `id`, `code` (the URL token), `name`, `email` (nullable), `phone` (nullable), `entry_point`, `afterparty` (boolean, default true), `rsvp`, `rsvp_events`, `rsvp_at`, `invite_sent_at`, `created_at`.
 - **`gifts`** — `id`, `name`, `price`, `note`, `model` (nullable), `sort_order`, `active`.
 - **`contributions`** — `gift_id`, `amount`, `name`, `message`, `test`, `created_at`.
 - **`checkins`** — `guest_id`, `door`, `result`, `at`, plus the usher who scanned. One row per scan including refusals.

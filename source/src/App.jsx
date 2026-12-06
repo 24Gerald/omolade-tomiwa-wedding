@@ -102,7 +102,7 @@ function Film() {
 // its scroll measurements off a fixed list of section ids, and the dress codes
 // don't need their own 3D treatment.
 function WhatToWear({ guest }) {
-  const codes = dressFor(guest?.entryPoint)
+  const codes = dressFor(guest)
   if (!codes.length) return null
   return (
     <div className="dress-codes">
@@ -122,7 +122,7 @@ function WhatToWear({ guest }) {
 function Day({ guest }) {
   // Only this guest's events are rendered. Anything earlier in the day never
   // enters the DOM — hiding it with CSS would still ship it to them.
-  const events = eventsFor(guest?.entryPoint)
+  const events = eventsFor(guest)
   return (
     <section id="day" className="sec"><div className="wrap">
       <span className="eyebrow" data-reveal>The day</span>
@@ -204,7 +204,7 @@ function GiftSheet({ raised }) {
 // This asks the only question still open: which of their events will they come to.
 // Their pass is here from the moment the page opens, not earned by submitting.
 function Rsvp({ guest }) {
-  const events = eventsFor(guest.entryPoint)
+  const events = eventsFor(guest)
   // An email button only pre-selects; the guest still presses Confirm.
   const intent = rsvpIntent()
   // Default to every event ticked: most guests come to everything they're invited

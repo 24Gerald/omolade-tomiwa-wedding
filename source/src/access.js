@@ -48,11 +48,23 @@ const OPEN = {
   afterparty: ['afterparty']
 }
 
-/** The events a guest at this entry point may attend, in running order. */
-export function eventsFor(entryPoint) {
-  const open = OPEN[entryPoint]
+/**
+ * The events this guest may attend, in running order.
+ *
+ * Two things decide it. The entry point says where their day starts, and
+ * everything from there runs on — a church guest always has the reception.
+ * The after party is separate: it can be cut off the end on its own, because
+ * some guests are at the church and the reception but not invited onward.
+ *
+ * `afterparty` defaults to included; only an explicit false removes it. For a
+ * guest whose entry point *is* the after party the flag is meaningless, so it
+ * is ignored rather than allowed to produce a guest invited to nothing.
+ */
+export function eventsFor(guest) {
+  const open = OPEN[guest?.entryPoint]
   if (!open) return []
-  return EVENTS.filter(e => open.includes(e.id))
+  const includeAfter = guest.entryPoint === 'afterparty' || guest.afterparty !== false
+  return EVENTS.filter(e => open.includes(e.id) && (e.id !== 'afterparty' || includeAfter))
 }
 
 /**
@@ -61,9 +73,9 @@ export function eventsFor(entryPoint) {
  * repeating the same swatches on three cards would be noise. Each entry carries
  * the events it covers, so the guest can see which part of the day it applies to.
  */
-export function dressFor(entryPoint) {
+export function dressFor(guest) {
   const out = []
-  for (const event of eventsFor(entryPoint)) {
+  for (const event of eventsFor(guest)) {
     const existing = out.find(d => d.id === event.dress)
     if (existing) existing.events.push(event.title)
     else out.push({ ...DRESS[event.dress], events: [event.title] })
