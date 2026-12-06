@@ -300,7 +300,19 @@ function confetti() {
 }
 
 export default function App() {
-  const [gl] = useState(() => !reduced && glOK())
+  const [gl, setGl] = useState(() => !reduced && glOK())
+  // The dark chapters have no background of their own: their colour comes from
+  // the fixed canvas behind them. If the browser drops the WebGL context —
+  // routine on a mid-range phone under memory pressure, and this scene carries
+  // 23 textures plus postprocessing — that canvas stops painting and ivory text
+  // is left on the ivory body, invisible. glOK() only ran at load, so nothing
+  // noticed. Fall back to the flat layout, which does have real backgrounds.
+  useEffect(() => {
+    if (!gl) return
+    const lost = () => { setGl(false); useUI.getState().setReady(true) }
+    addEventListener('webglcontextlost', lost, true)
+    return () => removeEventListener('webglcontextlost', lost, true)
+  }, [gl])
   const [hash, setHash] = useState(location.hash)
   // undefined while loading, null when there is no usable invite code.
   const [guest, setGuest] = useState(undefined)
