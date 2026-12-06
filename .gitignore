@@ -1,4 +1,6 @@
 node_modules/
+.next/
+next-env.d.ts
 dist/
 
 # Never commit real connection strings or keys. .env.example documents the
@@ -6,10 +8,6 @@ dist/
 .env
 .env.*
 !.env.example
-
-# Dev-only symlink: lets the Vite dev server (which runs from source/) serve the
-# photos that live at the repository root. Not part of the build.
-source/public/
 
 .DS_Store
 *.log

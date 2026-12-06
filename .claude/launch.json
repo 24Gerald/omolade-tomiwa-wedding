@@ -4,9 +4,9 @@
     {
       "name": "site",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite", "--port", "5173", "--strictPort"],
-      "cwd": "source",
-      "port": 5173
+      "runtimeArgs": ["next", "dev"],
+      "autoPort": true,
+      "port": 3000
     }
   ]
 }

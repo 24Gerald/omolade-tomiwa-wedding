@@ -2,30 +2,49 @@
 
 Wedding invitation site for Saturday, 27 February 2027, at Funplex Resort, Magodo.
 
-- The built site sits at the repository root and is served by GitHub Pages.
-- `source/` holds the Vite + React Three Fiber source. Personal content lives in `source/src/config.js`.
-- To rebuild, run `npm install` and `npx vite build` in `source/`. Then copy `dist/app.js` to the root, and replace the `<style>` block in `index.html` with `dist/style.css`.
+A Next app: the guest site, the couple's admin, the door scanner and the API in
+one deploy. Personal content lives in `lib/config.js`; the running order and the
+tier rules in `lib/access.js`.
 
-## The API
+## Running it
 
-The site is static and cannot reach Postgres directly — browsers do not speak
-the Postgres wire protocol. `server/` is a small Express service that holds the
-connection string and exposes HTTPS endpoints the site calls.
+One Next app: the site, the admin, the door scanner and the API all live here,
+so there is no separate backend and no CORS.
 
 ```bash
-cd server && npm install
-npm run check      # prove the connection and report what is in the schema
-npm run migrate    # create the tables (safe to re-run)
-npm start          # http://localhost:8787
+npm install
+cp .env.example .env     # fill in the database URL
+npm run db:check         # prove the connection, report the schema
+npm run db:migrate       # create the tables (safe to re-run)
+npm run dev              # http://localhost:3000
 ```
 
-Credentials come from `.env` at the repository root locally (gitignored; see
-`.env.example`), and from the platform's own variables in deployment. Nothing
-may be prefixed `VITE_` except `VITE_API_URL` — Vite inlines `VITE_*` into
-`app.js`, which ships to every visitor.
+| Route | |
+|---|---|
+| `/` | the public page — story, photographs, film, date, gift list |
+| `/i/<code>` | one guest's invitation; the code is resolved on the server |
+| `/admin` | the couple's guest list, headcount and invitations |
+| `/scan` | the door scanner |
+| `/api/*` | route handlers, same origin |
 
 Set or change a login (stored hashed, never readable):
 
 ```bash
-node server/set-password.js couple <username> '<password>'
+npm run db:password -- couple <username> '<password>'
 ```
+
+Check the API against the real database, with a server running:
+
+```bash
+BASE=http://localhost:3000 SMOKE_COUPLE_PASSWORD='…' SMOKE_USHER_PASSWORD='…' node scripts/smoke.mjs
+```
+
+## Deploying
+
+Railway, alongside the Postgres it already hosts. Set `DATABASE_URL`,
+`DB_SCHEMA` and `SESSION_SECRET` as service variables; Railway supplies `PORT`.
+`next.config.mjs` uses `output: 'standalone'` so the image carries only what is
+imported.
+
+The database connection stays on Railway's private network rather than crossing
+the public internet.

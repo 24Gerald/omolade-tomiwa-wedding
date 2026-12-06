@@ -1,0 +1,39 @@
+{
+  "name": "omolade-tomiwa-wedding",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p ${PORT:-3000}",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:check": "node scripts/check.js",
+    "db:migrate": "node scripts/migrate.js",
+    "db:password": "node scripts/set-password.js"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.0.4",
+    "gsap": "3.12.5",
+    "lenis": "1.1.18",
+    "next": "15.5.4",
+    "pg": "8.13.1",
+    "postprocessing": "6.36.4",
+    "qrcode-generator": "1.4.4",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "0.169.0",
+    "zustand": "4.5.5"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "@testing-library/user-event": "^14.5.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "dotenv": "16.4.7",
+    "jsdom": "^25.0.1",
+    "vitest": "^2.1.8"
+  }
+}
