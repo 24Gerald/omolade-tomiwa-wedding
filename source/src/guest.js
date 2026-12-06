@@ -4,6 +4,8 @@
 // render what their entry point opens. We never fetch the whole schedule and hide
 // part of it, so an event a guest isn't invited to never reaches their browser.
 
+import { api, haveApi } from './api'
+
 const PARAM = 'i'
 
 /** The invite code in the current URL, or null. */
@@ -20,19 +22,25 @@ export function codeFromUrl(search = location.search) {
 export async function loadGuest() {
   const code = codeFromUrl()
   if (!code) return null
-  // Dev-only fixtures, so each tier's page can be looked at before the backend
-  // exists: ?i=demo-church, ?i=demo-reception, ?i=demo-afterparty.
-  // import.meta.env.DEV is false in a production build, so this cannot ship.
+
+  // Dev fixtures for looking at each tier without touching the database:
+  // ?i=demo-church, demo-reception, demo-afterparty, demo-church-noafter.
+  // import.meta.env.DEV is false in a production build, so these cannot ship.
   if (import.meta.env.DEV && code.startsWith('demo-')) {
-    // ?i=demo-church, demo-reception, demo-afterparty, or demo-church-noafter
     const rest = code.slice('demo-'.length)
     const afterparty = !rest.endsWith('-noafter')
     const entryPoint = afterparty ? rest : rest.slice(0, -'-noafter'.length)
     return { code, name: 'Ada Obi', entryPoint, afterparty, rsvp: 'pending' }
   }
-  // TODO: fetch guests/<code> from Supabase. No backend is configured yet, so
-  // every other code reads as unrecognised.
-  return null
+
+  if (!haveApi()) return null
+  try {
+    return await api(`/guest/${encodeURIComponent(code)}`)
+  } catch {
+    // An unknown code and an unreachable server look the same from here, on
+    // purpose: nobody should be able to tell a near-miss from a miss.
+    return null
+  }
 }
 
 /**
@@ -63,7 +71,7 @@ export function rsvpIntent(search = location.search) {
  * rather read it here than in a WhatsApp message.
  */
 export async function saveRsvp(code, answer, eventIds) {
-  // TODO: update the RSVP columns on guests/<code> in Supabase. Only those
-  // columns are writable by the guest; entry_point is not theirs to change.
-  return { code, answer, eventIds }
+  if (!haveApi()) return { code, answer, eventIds }
+  // The API updates only the RSVP columns; entry_point is not the guest's to change.
+  return api(`/guest/${encodeURIComponent(code)}/rsvp`, { method: 'POST', body: { answer, eventIds } })
 }

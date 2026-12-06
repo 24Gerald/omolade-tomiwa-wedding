@@ -52,14 +52,13 @@ describe('the admin area', () => {
       currentUser.mockResolvedValue({ username: 'tomiwaomolade', role: 'couple' })
       listGuests.mockResolvedValue(GUESTS)
       listStaff.mockResolvedValue([
-        { role: 'couple', label: 'The two of you', username: 'tomiwaomolade', password: null },
-        { role: 'usher', label: 'Ushers at the door', username: 'qr_omolade_tomiwa', password: 'stored-usher-password' }
+        { role: 'couple', label: 'The two of you', username: 'tomiwaomolade', password: null, updatedAt: '2027-01-02T10:00:00Z' },
+        { role: 'usher', label: 'Ushers at the door', username: 'qr_omolade_tomiwa', password: null, updatedAt: '2027-01-02T10:00:00Z' }
       ])
       setStaffPassword.mockResolvedValue({})
     })
 
-    it('shows who can sign in, and reveals the door password to hand to an usher', async () => {
-      const user = userEvent.setup()
+    it('lists both logins and never offers to show a password', async () => {
       render(<App />)
       await screen.findByText('Ada Obi')
 
@@ -67,10 +66,18 @@ describe('the admin area', () => {
       expect(within(staff).getByText('tomiwaomolade')).toBeInTheDocument()
       expect(within(staff).getByText('qr_omolade_tomiwa')).toBeInTheDocument()
 
-      // Hidden until asked for, so it is not on screen over someone's shoulder.
-      expect(within(staff).queryByText('stored-usher-password')).not.toBeInTheDocument()
-      await user.click(within(staff).getByRole('button', { name: /show/i }))
-      expect(within(staff).getByText('stored-usher-password')).toBeInTheDocument()
+      // Hashed in the database, so there is nothing to reveal — and no button
+      // pretending otherwise.
+      expect(within(staff).queryByRole('button', { name: /^show$/i })).not.toBeInTheDocument()
+      expect(within(staff).getAllByRole('button', { name: /change password/i })).toHaveLength(2)
+    })
+
+    it('refuses the door login at the admin, even once signed in', async () => {
+      currentUser.mockResolvedValue({ username: 'qr_omolade_tomiwa', role: 'usher' })
+      render(<App />)
+
+      expect(await screen.findByText(/only opens the scanner/i)).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /headcount/i })).not.toBeInTheDocument()
     })
 
     it('changes a password from the admin', async () => {

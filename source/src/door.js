@@ -38,38 +38,24 @@ export function verdictFor({ guest, door, prior = [] }) {
 
 export const EVENT_TITLE = id => EVENTS.find(e => e.id === id)?.title || id
 
-// Fixtures below, so a door can be stood at before the backend exists. They run
-// against the same sample guests the admin uses. import.meta.env.DEV is false in
-// a production build, so none of it ships.
-const DEV = import.meta.env.DEV
-const LOG = 'ot-door-log'
-const devLog = () => { try { return JSON.parse(sessionStorage.getItem(LOG)) || [] } catch { return [] } }
+import { api, haveApi } from './api'
 
 /** The one guest carrying this code, or null. */
 export async function findGuestByCode(code) {
-  if (DEV) {
-    const { listGuests } = await import('./admin-data')
-    return (await listGuests()).find(g => g.code.toLowerCase() === code) || null
-  }
-  // TODO: select from guests where code = ?, readable by an authenticated usher.
-  return null
+  if (!haveApi()) return null
+  try { return await api(`/door/guest/${encodeURIComponent(code)}`, { auth: true }) }
+  catch { return null }
 }
 
 /** Scans already made at this door, so repeats can be caught. */
 export async function checkinsAtDoor(door) {
-  if (DEV) return devLog().filter(c => c.door === door)
-  // TODO: select from checkins where door = ?. Cached on the device at sign-in
-  // so the gate keeps working when the venue wifi does not.
-  return []
+  if (!haveApi()) return []
+  try { return await api(`/door/checkins/${encodeURIComponent(door)}`, { auth: true }) }
+  catch { return [] }
 }
 
 /** Every scan is recorded, including refusals and overrides. */
 export async function recordCheckin({ guestId, door, result, override = false }) {
-  const row = { guestId, door, result, override, at: new Date().toISOString() }
-  if (DEV) {
-    try { sessionStorage.setItem(LOG, JSON.stringify([...devLog(), row])) } catch {}
-    return row
-  }
-  // TODO: insert into checkins, queued locally and synced when a connection returns.
-  return row
+  if (!haveApi()) return { guestId, door, result, override, at: new Date().toISOString() }
+  return api('/door/checkin', { method: 'POST', auth: true, body: { guestId, door, result, override } })
 }

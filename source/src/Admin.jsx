@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword, USING_LOCAL_LOGINS } from './admin-data'
+import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword } from './admin-data'
 import { COUPLE } from './config'
 import { EVENTS, ENTRY_POINTS, eventsFor } from './access'
 import { inviteUrl } from './guest'
@@ -44,11 +44,10 @@ function SignIn({ onDone }) {
     </div>)
 }
 
-// The couple hand the door login to ushers on the day, so they need to be able
-// to look it up. Their own password is not shown: they already know it, and
-// keeping it readable would buy nothing.
+// Passwords are hashed in the database and cannot be read back — which is the
+// point of hashing them. So this offers a change, not a reveal, and says when
+// each was last set rather than pretending it could show you the value.
 function StaffRow({ staff, onChanged }) {
-  const [shown, setShown] = useState(false)
   const [editing, setEditing] = useState(false)
   const [next, setNext] = useState('')
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
@@ -65,13 +64,11 @@ function StaffRow({ staff, onChanged }) {
         <p className="staff-user">{staff.username}</p>
       </div>
       <p className="staff-pass">
-        {staff.password == null
-          ? <span className="dim">Only they know it</span>
-          : shown ? <span className="mono">{staff.password}</span> : <span className="dim">••••••••</span>}
+        <span className="dim">{staff.updatedAt
+          ? `Set ${new Date(staff.updatedAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}`
+          : 'Not set yet'}</span>
       </p>
       <div className="staff-actions">
-        {staff.password != null &&
-          <button className="btn line dark small" onClick={() => setShown(v => !v)}>{shown ? 'Hide' : 'Show'}</button>}
         <button className="btn line dark small" onClick={() => setEditing(v => !v)}>Change password</button>
       </div>
       {editing &&
@@ -92,10 +89,8 @@ function StaffAccess() {
   return (
     <section className="admin-staff" aria-label="Who can sign in">
       <h2 className="sec-title">Who can sign in</h2>
-      {USING_LOCAL_LOGINS &&
-        <p className="note">These two logins are built into the site itself, so anyone who
-        looks at its code can read them. They are a stopgap until the guest list moves to a
-        database. A password changed here is remembered on this device only.</p>}
+      <p className="note">Passwords are stored scrambled, so they cannot be shown here —
+      only replaced. Changing one takes effect everywhere immediately.</p>
       <ul className="staff-list">
         {staff.map(s => <StaffRow key={s.role} staff={s} onChanged={() => setReload(n => n + 1)} />)}
       </ul>

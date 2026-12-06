@@ -39,11 +39,23 @@ describe('signing in', () => {
     expect(await screen.findByText(/did not match/i)).toBeInTheDocument()
   })
 
-  it('will not let the door login into the admin', async () => {
-    const { signIn } = await import('../src/admin-data')
-    const usher = await signIn('qr_omolade_tomiwa', (await import('../src/admin-data')).passwordFor('usher'))
+  // Credentials are checked by the API now. What matters from the browser's
+  // side is that a failure is reported identically either way, so the form
+  // cannot be used to discover which usernames exist.
+  it('does not leak which half was wrong', async () => {
+    const user = userEvent.setup()
+    render(<App />)
 
-    expect(usher.role).toBe('usher')
-    expect(usher.role).not.toBe('couple')
+    await user.type(await screen.findByLabelText(/username/i), 'tomiwaomolade')
+    await user.type(screen.getByLabelText(/password/i), 'wrong')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    const knownUser = (await screen.findByText(/did not match/i)).textContent
+
+    await user.clear(screen.getByLabelText(/username/i))
+    await user.type(screen.getByLabelText(/username/i), 'nobody-at-all')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+    const unknownUser = (await screen.findByText(/did not match/i)).textContent
+
+    expect(knownUser).toBe(unknownUser)
   })
 })

@@ -1,7 +1,7 @@
 import express from 'express'
 import cors from 'cors'
 import { query, pool, SCHEMA } from './db.js'
-import { signIn, requireRole } from './auth.js'
+import { signIn, requireRole, hashPassword } from './auth.js'
 
 const app = express()
 app.use(cors())
@@ -94,6 +94,26 @@ app.patch('/admin/guests/:id', requireRole('couple'), wrap(async (req, res) => {
 app.delete('/admin/guests/:id', requireRole('couple'), wrap(async (req, res) => {
   await query('DELETE FROM guests WHERE id = $1', [req.params.id])
   res.status(204).end()
+}))
+
+// Both logins. Usernames only — the passwords are hashed and cannot be read
+// back, which is the point of hashing them.
+app.get('/admin/staff', requireRole('couple'), wrap(async (_req, res) => {
+  const { rows } = await query('SELECT role, username, updated_at FROM staff ORDER BY role')
+  res.json(rows.map(r => ({ role: r.role, username: r.username, updatedAt: r.updated_at })))
+}))
+
+app.post('/admin/staff/:role/password', requireRole('couple'), wrap(async (req, res) => {
+  const { role } = req.params
+  const { password } = req.body || {}
+  if (!['couple', 'usher'].includes(role)) return res.status(400).json({ error: 'Unknown login' })
+  if (!password || String(password).length < 8)
+    return res.status(400).json({ error: 'Use at least 8 characters' })
+  const { rowCount } = await query(
+    'UPDATE staff SET password_hash = $2, updated_at = now() WHERE role = $1',
+    [role, await hashPassword(String(password))])
+  if (!rowCount) return res.status(404).json({ error: 'That login does not exist yet' })
+  res.json({ role })
 }))
 
 // ── The door ────────────────────────────────────────────────────────────────
