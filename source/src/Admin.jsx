@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword } from './admin-data'
+import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword, USING_LOCAL_LOGINS } from './admin-data'
 import { COUPLE } from './config'
 import { EVENTS, ENTRY_POINTS, eventsFor } from './access'
 import { inviteUrl } from './guest'
@@ -92,6 +92,10 @@ function StaffAccess() {
   return (
     <section className="admin-staff" aria-label="Who can sign in">
       <h2 className="sec-title">Who can sign in</h2>
+      {USING_LOCAL_LOGINS &&
+        <p className="note">These two logins are built into the site itself, so anyone who
+        looks at its code can read them. They are a stopgap until the guest list moves to a
+        database. A password changed here is remembered on this device only.</p>}
       <ul className="staff-list">
         {staff.map(s => <StaffRow key={s.role} staff={s} onChanged={() => setReload(n => n + 1)} />)}
       </ul>
@@ -343,6 +347,19 @@ export default function Admin() {
 
   if (user === undefined) return null
   if (!user) return <SignIn onDone={setUser} />
+  // The door login can scan; it cannot read or change the guest list.
+  if (user.role !== 'couple') return (
+    <div className="admin-gate">
+      <div className="gate-card">
+        <p className="admin-mark">{COUPLE.monogram}</p>
+        <h1 className="gate-title">Not this login</h1>
+        <p>You are signed in with the door login, which only opens the scanner.</p>
+        <div className="row">
+          <a className="btn" href="#scan">Go to the scanner</a>
+          <button className="btn line dark" onClick={() => signOut().then(() => setUser(null))}>Sign out</button>
+        </div>
+      </div>
+    </div>)
   return (
     <div className="admin">
       <header className="admin-top">

@@ -9,15 +9,34 @@
 const DEV = import.meta.env.DEV
 const KEY = 'ot-admin-dev'
 
-// Two shared logins: the couple's, and one the ushers share at the door.
-// Usernames are not secrets and live here. Passwords do NOT: this repository is
-// public, and a static site cannot check a password without shipping it to the
-// browser anyway. The real values belong in Supabase, set from the admin.
-export const STAFF = [
-  { role: 'couple', label: 'The two of you', username: 'tomiwaomolade' },
-  { role: 'usher', label: 'Ushers at the door', username: 'qr_omolade_tomiwa' }
-]
-const DEV_PLACEHOLDER = 'dev-only-not-the-real-password'
+// ───────────────────────────────────────────────────────────────────────────
+// TEMPORARY LOCAL LOGINS — remove when Supabase auth is wired up.
+//
+// These are hardcoded at the couple's request so the deployed site is usable
+// before a backend exists. This repository is public and the bundle ships to
+// every visitor, so treat both as published, not secret. They currently guard
+// an admin that holds no data: listGuests() returns [] without a backend.
+// The moment real guests are stored, authentication has to move server-side.
+// ───────────────────────────────────────────────────────────────────────────
+export const USING_LOCAL_LOGINS = true
+
+const LOCAL_LOGINS = {
+  couple: { username: 'tomiwaomolade', password: 'tomiwa@omolade', label: 'The two of you' },
+  usher: { username: 'qr_omolade_tomiwa', password: 'qromoladetomiwa', label: 'Ushers at the door' }
+}
+
+export const STAFF = Object.entries(LOCAL_LOGINS).map(([role, v]) => ({ role, username: v.username, label: v.label }))
+
+// A password changed from the admin is kept on that device only — there is
+// nowhere else to put it until Supabase exists. Say so in the interface.
+const PW_KEY = 'ot-staff-pw'
+const overrides = () => { try { return JSON.parse(localStorage.getItem(PW_KEY)) || {} } catch { return {} } }
+
+export function passwordFor(role) {
+  return overrides()[role] ?? LOCAL_LOGINS[role]?.password ?? null
+}
+
+const SESSION = 'ot-session'
 
 const SEED = [
   { id: '1', code: 'ada7f3k', name: 'Ada Obi', email: 'ada@example.com', phone: null, entryPoint: 'church', afterparty: true, rsvp: 'yes', rsvpEvents: ['church', 'cocktail', 'reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
@@ -30,66 +49,41 @@ const SEED = [
 ]
 
 function devRead() {
-  try { return JSON.parse(sessionStorage.getItem(KEY)) || { user: null, guests: SEED } }
-  catch { return { user: null, guests: SEED } }
+  try { return JSON.parse(sessionStorage.getItem(KEY)) || { guests: SEED } }
+  catch { return { guests: SEED } }
 }
 function devWrite(state) {
   try { sessionStorage.setItem(KEY, JSON.stringify(state)) } catch {}
   return state
 }
 
-/** The signed-in couple member, or null. */
+/** Whoever is signed in on this device, or null. */
 export async function currentUser() {
-  if (DEV) return devRead().user
-  // TODO: Supabase auth session.
-  return null
+  try { return JSON.parse(localStorage.getItem(SESSION)) } catch { return null }
 }
 
-/** Sign in with username and password. Throws on bad credentials. */
+/** Sign in with username and password. Throws when either is wrong. */
 export async function signIn(username, password) {
-  if (DEV) {
-    const staff = STAFF.find(s => s.username === username.trim().toLowerCase())
-    if (!staff) throw new Error('No such user')
-    const user = { username: staff.username, role: staff.role }
-    devWrite({ ...devRead(), user })
-    return user
-  }
-  // TODO: Supabase auth. Usernames map to the accounts above; the password is
-  // verified server-side and never reaches this bundle.
-  throw new Error('No backend configured yet.')
-}
-
-/**
- * The two logins, for the panel that lets the couple hand one to an usher.
- *
- * `password` is the usher's shared door credential, which gets spoken aloud at
- * the venue anyway — readable so the couple can look it up. The couple's own
- * password is never returned: they already know it, and showing it would mean
- * storing it in a readable form for no gain.
- */
-export async function listStaff() {
-  if (DEV) {
-    const { passwords = {} } = devRead()
-    return STAFF.map(s => ({ ...s, password: s.role === 'usher' ? (passwords.usher || DEV_PLACEHOLDER) : null }))
-  }
-  // TODO: read from Supabase, couple-only.
-  return STAFF.map(s => ({ ...s, password: null }))
-}
-
-/** Set the password for one of the two logins. */
-export async function setStaffPassword(role, password) {
-  if (DEV) {
-    const state = devRead()
-    devWrite({ ...state, passwords: { ...(state.passwords || {}), [role]: password } })
-    return
-  }
-  // TODO: update the Supabase account's password, couple-only.
-  throw new Error('No backend configured yet.')
+  const given = String(username || '').trim().toLowerCase()
+  const role = Object.keys(LOCAL_LOGINS).find(r => LOCAL_LOGINS[r].username === given)
+  if (!role || password !== passwordFor(role)) throw new Error('Those credentials did not match')
+  const user = { username: LOCAL_LOGINS[role].username, role }
+  try { localStorage.setItem(SESSION, JSON.stringify(user)) } catch {}
+  return user
 }
 
 export async function signOut() {
-  if (DEV) return void devWrite({ ...devRead(), user: null })
-  // TODO: Supabase signOut.
+  try { localStorage.removeItem(SESSION) } catch {}
+}
+
+/** Both logins, with their current passwords, for the admin panel. */
+export async function listStaff() {
+  return STAFF.map(s => ({ ...s, password: passwordFor(s.role) }))
+}
+
+/** Change a password. Local to this device until there is a backend. */
+export async function setStaffPassword(role, password) {
+  try { localStorage.setItem(PW_KEY, JSON.stringify({ ...overrides(), [role]: password })) } catch {}
 }
 
 /** Every guest. Readable only by the couple; guests can fetch their own row only. */
