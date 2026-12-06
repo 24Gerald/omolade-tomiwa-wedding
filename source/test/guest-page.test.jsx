@@ -93,14 +93,30 @@ describe('the guest page', () => {
     expect(saveRsvp).not.toHaveBeenCalled()
   })
 
-  it('asks for an invitation, and gives away nothing, when there is no usable code', async () => {
+  it('welcomes someone without a code: the story, the photos, the day and the gift list', async () => {
     loadGuest.mockResolvedValue(null)
     render(<App />)
 
-    expect(await screen.findByText(/invitation link/i)).toBeInTheDocument()
-    expect(screen.getByText(/omolade/i)).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: /reception/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/after party/i)).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /gift list/i })).not.toBeInTheDocument()
+    expect(await screen.findByText(/a peep into our life/i)).toBeInTheDocument()
+    expect(screen.getByText(/the proposal/i)).toBeInTheDocument()
+    expect(screen.getByText(/funplex resort/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /gift list/i })).toBeInTheDocument()
+    expect(screen.getByText(/invitation link/i)).toBeInTheDocument()
+  })
+
+  it('keeps the schedule, the dress code and the RSVP behind an invitation', async () => {
+    loadGuest.mockResolvedValue(null)
+    render(<App />)
+
+    await screen.findByText(/invitation link/i)
+    // The running order is the whole reason tiers exist. None of it is public.
+    expect(screen.queryByText('1:00 PM')).not.toBeInTheDocument()
+    expect(screen.queryByText('2:30 PM')).not.toBeInTheDocument()
+    expect(screen.queryByText('3:30 PM')).not.toBeInTheDocument()
+    expect(screen.queryByText('7:00 PM')).not.toBeInTheDocument()
+    expect(screen.queryByText(/white wedding/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/colour theme/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByText(/admit one/i)).not.toBeInTheDocument()
   })
 })

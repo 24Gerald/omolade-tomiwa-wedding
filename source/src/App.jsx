@@ -124,7 +124,7 @@ function Day({ guest }) {
       <Split as="h2" className="h2 big" text={DATE_TEXT} />
       <p className="lede" data-reveal>{VENUE.name}, {VENUE.area}. <span className="muted">{VENUE.note}</span></p>
       <Countdown />
-      <ol className="order">{events.map(e => <li key={e.id} data-reveal><time>{e.time}</time><div><h3>{e.title}</h3><p className="muted">{e.note}</p></div></li>)}</ol>
+      {events.length > 0 && <ol className="order">{events.map(e => <li key={e.id} data-reveal><time>{e.time}</time><div><h3>{e.title}</h3><p className="muted">{e.note}</p></div></li>)}</ol>}
       <WhatToWear guest={guest} />
     </div></section>)
 }
@@ -275,23 +275,29 @@ function Dashboard({ raised }) {
     </div></div>)
 }
 
-// Shown to anyone without a usable invite code. A missing code and an unrecognised
-// code land here identically, so nobody can tell a near-miss from a miss and probe
-// for someone else's. It names the couple and the date and stops there — no times,
-// no running order, nothing about who else was invited.
-function InviteNeeded() {
+// Takes the RSVP's place for anyone without a usable invite code. They still get
+// the whole site — the story, the photographs, the film, the date and venue, the
+// gift list. What they don't get is the running order, the dress code and the
+// pass, which is the part that differs per guest.
+//
+// A missing code and an unrecognised code land here identically, so nobody can
+// tell a near-miss from a miss and go probing for someone else's.
+//
+// Keeps id="rsvp": Scene.jsx measures a fixed list of section ids for its scroll
+// and background transitions, and this occupies the same slot at the end.
+function InviteWall() {
   return (
-    <main className="no-gl">
-      <section className="sec hero invite-needed">
-        <div className="hero-top"><span className="eyebrow">Together with their families</span></div>
-        <h1 className="names"><span className="n1">{COUPLE.bride}</span><span className="amp">&amp;</span><span className="n2">{COUPLE.groom}</span></h1>
-        <div className="hero-foot">
-          <span>{DATE_TEXT}</span>
-          <span>{VENUE.area}</span>
-        </div>
-        <p className="lede">This one is by invitation. Open the invitation link we sent you, and everything you need will be waiting there.</p>
-      </section>
-    </main>)
+    <section id="rsvp" className="sec reg-sec"><div className="reg-bg" aria-hidden="true" /><div className="wrap">
+      <span className="eyebrow" data-reveal>The day itself</span>
+      <Split as="h2" className="h2 big" text="By invitation." />
+      <p className="lede" data-reveal>
+        The running order, what to wear and your entry pass all live on your own
+        invitation link. Open the one we sent you and it will be waiting there.
+      </p>
+      <p className="lede muted" data-reveal>
+        Haven't had yours yet? It's on its way.
+      </p>
+    </div></section>)
 }
 
 function confetti() {
@@ -313,7 +319,6 @@ export default function App() {
   useReveals()
   if (hash === '#dashboard' && owner) return <Dashboard raised={raised} />
   if (guest === undefined) return null // still loading; the loader covers this
-  if (!guest) return <InviteNeeded />
   return (
     <>
       <SmoothScroll />
@@ -335,7 +340,7 @@ export default function App() {
         <Film />
         <Day guest={guest} />
         <GiftRoom gl={gl} raised={raised} />
-        <Rsvp guest={guest} />
+        {guest ? <Rsvp guest={guest} /> : <InviteWall />}
         <footer className="foot"><span>{COUPLE.monogram}</span><span>{DATE_TEXT}</span></footer>
       </main>
       <GiftSheet raised={raised} />

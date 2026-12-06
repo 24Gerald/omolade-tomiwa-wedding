@@ -82,11 +82,20 @@ appears automatically for the two earlier tiers.
 20. As a guest, I want a countdown to the day, so that it feels close.
 21. As a guest whose link fails to load, I want to be told clearly rather than shown an empty page, so that I know to try again or ask.
 
-### The uninvited visitor
+### The visitor without a code
 
-22. As someone who reaches the bare URL with no code, I want a short, warm page naming the couple and the date, so that I know I am in the right place but need my own link.
-23. As someone with a mistyped code, I want the same page as someone with no code, so that I cannot tell whether a code nearly worked and probe for others.
-24. As a curious guest, I want the site to give me no way to list other guests or discover their codes, so that the couple's list stays private.
+Revised 6 December: the public page is the whole wedding site **minus the parts that
+differ per guest**. Someone without a code is not a trespasser — they are a friend who
+hasn't opened their link yet, or someone the couple pointed at the site.
+
+22. As someone who reaches the bare URL, I want to see the couple's story and photographs, so that the site feels like an invitation rather than a locked door.
+23. As someone without a code, I want to see the proposal film and the photo wall, so that I get the part of this that is meant for everyone.
+24. As someone without a code, I want the date, the venue and the countdown, so that I know when and where the wedding is.
+25. As someone without a code, I want to browse and give from the gift list, so that I can send something whether or not I am attending.
+26. As someone without a code, I want to be told plainly that the schedule and my pass live on my own invitation link, so that I know to go and find it.
+27. As a reception-tier guest who opens the public page by accident, I want it to contain no running order at all, so that the tiering is not defeated by the front door.
+28. As someone with a mistyped code, I want exactly the same page as someone with no code, so that I cannot tell whether a code nearly worked and probe for others.
+29. As a curious guest, I want the site to give me no way to list other guests or discover their codes, so that the couple's list stays private.
 
 ### The couple (admin)
 
@@ -192,6 +201,24 @@ A single pure function maps `entry_point` to the ordered list of open events. Ev
 - `?i=<code>&rsvp=yes|no` pre-selects an answer and scrolls to it. **It must not submit.** Mail scanners and link previewers fetch URLs unattended and would RSVP on the guest's behalf.
 - RSVPs are editable indefinitely, with no cut-off. A lock would only convert changes of mind into WhatsApp messages the couple process by hand.
 - No code and a wrong code produce the **same** page, so a near-miss cannot be distinguished from a miss.
+
+**What is public, and what is not** (revised 6 December). The page is the same page
+either way; only the last section changes.
+
+| Public — anyone with the URL | Invitation only |
+|---|---|
+| Hero, entrance, the 23-photo life walk | The running order and its times |
+| The proposal film and night wall | Dress codes and the colour palette |
+| Date, venue, countdown | The RSVP checkboxes |
+| The full gift list, and giving | The QR pass and the guest's name |
+
+The RSVP section is replaced for a visitor without a code by a short block saying the
+schedule, the dress code and their pass live on their own invitation link.
+
+**No event times are public, including the later ones.** Publishing "reception 3:30"
+would tell an uninvited reader that something happens before it, and a church-tier
+guest who opens the public page by accident must not be able to cross-check their own
+page against a fuller one. The running order is all-or-nothing.
 
 ### Dress code
 
@@ -364,7 +391,6 @@ not a careful read-through.
 - The traditional wedding, in any form, anywhere in the software.
 - Seat and table assignment; the couple handle seating off-site.
 - Plus-ones, household invites, and any guest-managed guest list.
-- A public, codeless version of the site.
 - Guest self-registration.
 - Refunds, and any handling of a gift given to something later removed from the list.
 - Internationalisation.
