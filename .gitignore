@@ -1,6 +1,12 @@
 node_modules/
 dist/
 
+# Never commit real connection strings or keys. .env.example documents the
+# names only; the values live on the server that actually holds them.
+.env
+.env.*
+!.env.example
+
 # Dev-only symlink: lets the Vite dev server (which runs from source/) serve the
 # photos that live at the repository root. Not part of the build.
 source/public/
