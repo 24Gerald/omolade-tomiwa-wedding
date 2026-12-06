@@ -40,6 +40,16 @@ describe('the door scanner', () => {
     window.history.replaceState({}, '', '/#scan')
   })
 
+  it('asks an usher for a username, not an email address', async () => {
+    currentUser.mockResolvedValue(null)
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByLabelText(/username/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/code/i)).not.toBeInTheDocument()
+  })
+
   it('admits a guest who is invited to this door, and names them', async () => {
     findGuestByCode.mockResolvedValue(guest())
     const user = userEvent.setup()

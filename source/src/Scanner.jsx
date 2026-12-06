@@ -11,12 +11,12 @@ const PREFIX = 'OT1:'
 const cleanCode = raw => raw.trim().replace(/^OT1:/i, '').toLowerCase()
 
 function SignIn({ onDone }) {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
+  const [username, setUsername] = useState(''); const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
   async function submit(e) {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { onDone(await signIn(email.trim().toLowerCase(), password)) }
-    catch { setErr('That email and password did not match.') }
+    try { onDone(await signIn(username, password)) }
+    catch { setErr('That username and password did not match.') }
     setBusy(false)
   }
   return (
@@ -24,7 +24,7 @@ function SignIn({ onDone }) {
       <form className="gate-card" onSubmit={submit}>
         <p className="admin-mark">{COUPLE.monogram}</p>
         <h1 className="gate-title">At the door</h1>
-        <label className="field">Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
+        <label className="field">Username<input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck="false" required /></label>
         <label className="field">Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {err && <p className="note err">{err}</p>}
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

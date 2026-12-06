@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations } from './admin-data'
+import { currentUser, signIn, signOut, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword } from './admin-data'
 import { COUPLE } from './config'
 import { EVENTS, ENTRY_POINTS, eventsFor } from './access'
 import { inviteUrl } from './guest'
@@ -23,12 +23,12 @@ function spanLabel(guest) {
 }
 
 function SignIn({ onDone }) {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
+  const [username, setUsername] = useState(''); const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
   async function submit(e) {
     e.preventDefault(); setErr(''); setBusy(true)
-    try { onDone(await signIn(email.trim().toLowerCase(), password)) }
-    catch { setErr('That email and password did not match.') }
+    try { onDone(await signIn(username, password)) }
+    catch { setErr('That username and password did not match.') }
     setBusy(false)
   }
   return (
@@ -36,12 +36,66 @@ function SignIn({ onDone }) {
       <form className="gate-card" onSubmit={submit}>
         <p className="admin-mark">{COUPLE.monogram}</p>
         <h1 className="gate-title">The guest list</h1>
-        <label className="field">Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
+        <label className="field">Username<input value={username} onChange={e => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck="false" required /></label>
         <label className="field">Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></label>
         {err && <p className="note err">{err}</p>}
         <button className="btn" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </div>)
+}
+
+// The couple hand the door login to ushers on the day, so they need to be able
+// to look it up. Their own password is not shown: they already know it, and
+// keeping it readable would buy nothing.
+function StaffRow({ staff, onChanged }) {
+  const [shown, setShown] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [next, setNext] = useState('')
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+  async function save(e) {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try { await setStaffPassword(staff.role, next); setNext(''); setEditing(false); onChanged() }
+    catch { setErr("That didn't save.") }
+    setBusy(false)
+  }
+  return (
+    <li className="staff">
+      <div>
+        <p className="staff-label">{staff.label}</p>
+        <p className="staff-user">{staff.username}</p>
+      </div>
+      <p className="staff-pass">
+        {staff.password == null
+          ? <span className="dim">Only they know it</span>
+          : shown ? <span className="mono">{staff.password}</span> : <span className="dim">••••••••</span>}
+      </p>
+      <div className="staff-actions">
+        {staff.password != null &&
+          <button className="btn line dark small" onClick={() => setShown(v => !v)}>{shown ? 'Hide' : 'Show'}</button>}
+        <button className="btn line dark small" onClick={() => setEditing(v => !v)}>Change password</button>
+      </div>
+      {editing &&
+        <form className="staff-edit" onSubmit={save}>
+          <label className="field">New password
+            <input type="text" value={next} onChange={e => setNext(e.target.value)} autoComplete="new-password" required />
+          </label>
+          <button className="btn" disabled={busy || !next}>{busy ? 'Saving…' : 'Save'}</button>
+          {err && <p className="note err">{err}</p>}
+        </form>}
+    </li>)
+}
+
+function StaffAccess() {
+  const [staff, setStaff] = useState([])
+  const [reload, setReload] = useState(0)
+  useEffect(() => { listStaff().then(setStaff, () => setStaff([])) }, [reload])
+  return (
+    <section className="admin-staff" aria-label="Who can sign in">
+      <h2 className="sec-title">Who can sign in</h2>
+      <ul className="staff-list">
+        {staff.map(s => <StaffRow key={s.role} staff={s} onChanged={() => setReload(n => n + 1)} />)}
+      </ul>
+    </section>)
 }
 
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -301,6 +355,7 @@ export default function Admin() {
       </header>
       <Headcount guests={guests} />
       <Guests guests={guests} onChanged={refresh} />
+      <StaffAccess />
       {sending && <SendDialog guests={guests} onClose={() => setSending(false)} onSent={refresh} />}
     </div>)
 }

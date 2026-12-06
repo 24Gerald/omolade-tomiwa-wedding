@@ -308,3 +308,15 @@ th { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-tran
 .verdict-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
 .verdict .btn { background: var(--ivory); color: var(--ink); border-color: var(--ivory); }
 .verdict .btn.line { background: transparent; color: var(--ivory); border-color: rgba(243,239,231,.6); }
+
+/* Who can sign in */
+.admin-staff { padding: 40px max(20px, env(safe-area-inset-left,0px)) 0; max-width: 1180px; margin-inline: auto; }
+.staff-list { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 7px; }
+.staff { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 16px; align-items: center; background: #fffdf8; padding: 16px 18px; border-left: 3px solid var(--gold); }
+.staff-label { margin: 0; font-family: var(--display); font-weight: 600; font-size: 20px; }
+.staff-user { margin: 2px 0 0; font-family: var(--mono); font-size: 13px; opacity: .7; }
+.staff-pass { margin: 0; font-size: 14px; }
+.staff-actions { display: flex; gap: 7px; justify-content: flex-end; }
+.staff-edit { grid-column: 1 / -1; display: flex; gap: 12px; align-items: end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.staff-edit .field { flex: 1 1 220px; }
+@media (max-width: 760px) { .staff { grid-template-columns: 1fr; } .staff-actions { justify-content: flex-start; } }

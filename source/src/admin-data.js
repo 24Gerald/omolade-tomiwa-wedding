@@ -9,6 +9,16 @@
 const DEV = import.meta.env.DEV
 const KEY = 'ot-admin-dev'
 
+// Two shared logins: the couple's, and one the ushers share at the door.
+// Usernames are not secrets and live here. Passwords do NOT: this repository is
+// public, and a static site cannot check a password without shipping it to the
+// browser anyway. The real values belong in Supabase, set from the admin.
+export const STAFF = [
+  { role: 'couple', label: 'The two of you', username: 'tomiwaomolade' },
+  { role: 'usher', label: 'Ushers at the door', username: 'qr_omolade_tomiwa' }
+]
+const DEV_PLACEHOLDER = 'dev-only-not-the-real-password'
+
 const SEED = [
   { id: '1', code: 'ada7f3k', name: 'Ada Obi', email: 'ada@example.com', phone: null, entryPoint: 'church', afterparty: true, rsvp: 'yes', rsvpEvents: ['church', 'cocktail', 'reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
   { id: '2', code: 'bem2k9x', name: 'Bem Tarka', email: null, phone: '+2348012345678', entryPoint: 'afterparty', afterparty: true, rsvp: 'pending', rsvpEvents: [], inviteSentAt: null },
@@ -35,14 +45,45 @@ export async function currentUser() {
   return null
 }
 
-/** Sign in with email and password. Throws on bad credentials. */
-export async function signIn(email, password) {
+/** Sign in with username and password. Throws on bad credentials. */
+export async function signIn(username, password) {
   if (DEV) {
-    const user = { email }
+    const staff = STAFF.find(s => s.username === username.trim().toLowerCase())
+    if (!staff) throw new Error('No such user')
+    const user = { username: staff.username, role: staff.role }
     devWrite({ ...devRead(), user })
     return user
   }
-  // TODO: Supabase signInWithPassword.
+  // TODO: Supabase auth. Usernames map to the accounts above; the password is
+  // verified server-side and never reaches this bundle.
+  throw new Error('No backend configured yet.')
+}
+
+/**
+ * The two logins, for the panel that lets the couple hand one to an usher.
+ *
+ * `password` is the usher's shared door credential, which gets spoken aloud at
+ * the venue anyway — readable so the couple can look it up. The couple's own
+ * password is never returned: they already know it, and showing it would mean
+ * storing it in a readable form for no gain.
+ */
+export async function listStaff() {
+  if (DEV) {
+    const { passwords = {} } = devRead()
+    return STAFF.map(s => ({ ...s, password: s.role === 'usher' ? (passwords.usher || DEV_PLACEHOLDER) : null }))
+  }
+  // TODO: read from Supabase, couple-only.
+  return STAFF.map(s => ({ ...s, password: null }))
+}
+
+/** Set the password for one of the two logins. */
+export async function setStaffPassword(role, password) {
+  if (DEV) {
+    const state = devRead()
+    devWrite({ ...state, passwords: { ...(state.passwords || {}), [role]: password } })
+    return
+  }
+  // TODO: update the Supabase account's password, couple-only.
   throw new Error('No backend configured yet.')
 }
 

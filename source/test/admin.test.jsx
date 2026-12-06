@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { currentUser, listGuests, addGuest, sendInvitations } from '../src/admin-data'
+import { currentUser, signIn, listGuests, addGuest, sendInvitations, listStaff, setStaffPassword } from '../src/admin-data'
 import { loadGuest } from '../src/guest'
 import App from '../src/App'
 
@@ -27,6 +27,20 @@ describe('the admin area', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
+  it('signs in with a username, not an email address', async () => {
+    currentUser.mockResolvedValue(null)
+    signIn.mockResolvedValue({ username: 'tomiwaomolade', role: 'couple' })
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.type(await screen.findByLabelText(/username/i), 'tomiwaomolade')
+    await user.type(screen.getByLabelText(/password/i), 'a-password')
+    await user.click(screen.getByRole('button', { name: /sign in/i }))
+
+    expect(signIn).toHaveBeenCalledWith('tomiwaomolade', 'a-password')
+    expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument()
+  })
+
   describe('signed in', () => {
     const GUESTS = [
       { id: '1', code: 'ada7f3k', name: 'Ada Obi', email: 'ada@example.com', entryPoint: 'church', rsvp: 'yes', rsvpEvents: ['church', 'cocktail', 'reception', 'afterparty'], inviteSentAt: '2027-01-04T10:00:00Z' },
@@ -35,8 +49,41 @@ describe('the admin area', () => {
       { id: '4', code: 'dami8q4', name: 'Dami Ade', email: 'dami@example.com', entryPoint: 'reception', rsvp: 'no', rsvpEvents: [] }
     ]
     beforeEach(() => {
-      currentUser.mockResolvedValue({ email: 'omolade@example.com' })
+      currentUser.mockResolvedValue({ username: 'tomiwaomolade', role: 'couple' })
       listGuests.mockResolvedValue(GUESTS)
+      listStaff.mockResolvedValue([
+        { role: 'couple', label: 'The two of you', username: 'tomiwaomolade', password: null },
+        { role: 'usher', label: 'Ushers at the door', username: 'qr_omolade_tomiwa', password: 'stored-usher-password' }
+      ])
+      setStaffPassword.mockResolvedValue({})
+    })
+
+    it('shows who can sign in, and reveals the door password to hand to an usher', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Ada Obi')
+
+      const staff = screen.getByRole('region', { name: /who can sign in/i })
+      expect(within(staff).getByText('tomiwaomolade')).toBeInTheDocument()
+      expect(within(staff).getByText('qr_omolade_tomiwa')).toBeInTheDocument()
+
+      // Hidden until asked for, so it is not on screen over someone's shoulder.
+      expect(within(staff).queryByText('stored-usher-password')).not.toBeInTheDocument()
+      await user.click(within(staff).getByRole('button', { name: /show/i }))
+      expect(within(staff).getByText('stored-usher-password')).toBeInTheDocument()
+    })
+
+    it('changes a password from the admin', async () => {
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Ada Obi')
+
+      const staff = screen.getByRole('region', { name: /who can sign in/i })
+      await user.click(within(staff).getAllByRole('button', { name: /change password/i })[1])
+      await user.type(within(staff).getByLabelText(/new password/i), 'a-new-one')
+      await user.click(within(staff).getByRole('button', { name: /^save$/i }))
+
+      expect(setStaffPassword).toHaveBeenCalledWith('usher', 'a-new-one')
     })
 
     it('lists every guest with their tier and their reply', async () => {
