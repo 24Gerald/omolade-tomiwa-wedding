@@ -44,26 +44,73 @@ function SignIn({ onDone }) {
     </div>)
 }
 
-// The headcount is why this page exists, so it gets the one bold gesture:
-// the oversized display numerals the countdown already uses on the guest side.
-// Counted from what guests ticked, never from who was invited.
+const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/**
+ * Counts from zero to the figure once, on arrival. One orchestrated moment
+ * rather than motion scattered over the page — and the bar is driven from the
+ * same value, so the number and its fill move together.
+ */
+function useCountUp(target, delay = 0) {
+  const [n, setN] = useState(reduced ? target : 0)
+  useEffect(() => {
+    if (reduced) { setN(target); return }
+    let raf
+    const start = performance.now() + delay
+    const tick = now => {
+      const k = Math.max(0, Math.min(1, (now - start) / 900))
+      setN(Math.round((1 - Math.pow(1 - k, 3)) * target))
+      if (k < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    // Backstop. Browsers stop firing rAF in a background tab, which would leave
+    // the count frozen at zero — a wrong number is worse than no animation.
+    // Timers are only throttled, not stopped, so this always settles the truth.
+    const settle = setTimeout(() => setN(target), delay + 1100)
+    return () => { cancelAnimationFrame(raf); clearTimeout(settle) }
+  }, [target, delay])
+  return n
+}
+
+// Confirmed against invited, as a filling bar. Borrowed wholesale from the gift
+// room on the guest side — wine ground, gold fill — so the couple's two halves
+// of the site speak the same way.
+function Plate({ title, n, invited, index }) {
+  const shown = useCountUp(n, index * 110)
+  const pct = invited ? Math.min(100, (shown / invited) * 100) : 0
+  return (
+    <li className="plate" aria-label={title}>
+      <p className="plate-name">{title}</p>
+      <p className="plate-n"><b>{shown}</b><i>of {invited} invited</i></p>
+      <div className="bar"><i style={{ width: pct + '%' }} /></div>
+    </li>)
+}
+
 function Headcount({ guests }) {
   const coming = guests.filter(g => g.rsvp === 'yes')
-  const perEvent = EVENTS.map(ev => ({ ...ev, n: coming.filter(g => (g.rsvpEvents || []).includes(ev.id)).length }))
+  const perEvent = EVENTS.map(ev => ({
+    ...ev,
+    n: coming.filter(g => (g.rsvpEvents || []).includes(ev.id)).length,
+    invited: guests.filter(g => eventsFor(g).some(e => e.id === ev.id)).length
+  }))
   const totals = [
     { id: 'invited', label: 'Invited', n: guests.length },
     { id: 'coming', label: 'Coming', n: coming.length },
     { id: 'declined', label: 'Declined', n: guests.filter(g => g.rsvp === 'no').length },
     { id: 'pending', label: 'No reply', n: guests.filter(g => !g.rsvp || g.rsvp === 'pending').length }
   ]
+  const replied = guests.length - totals[3].n
   return (
     <section className="heads" aria-label="Headcount">
-      <h2 className="sec-title">Plates to lay</h2>
-      <ul className="tally">
-        {perEvent.map(e => <li key={e.id} aria-label={e.title}><b>{e.n}</b><span>{e.title}</span></li>)}
+      <div className="heads-head">
+        <h2 className="heads-title">Plates to lay</h2>
+        <p className="heads-sub">{replied} of {guests.length} have replied</p>
+      </div>
+      <ul className="plates">
+        {perEvent.map((e, i) => <Plate key={e.id} title={e.title} n={e.n} invited={e.invited} index={i} />)}
       </ul>
-      <ul className="tally small">
-        {totals.map(t => <li key={t.id} aria-label={t.label}><b>{t.n}</b><span>{t.label}</span></li>)}
+      <ul className="totals">
+        {totals.map(t => <li key={t.id} aria-label={t.label}><b>{t.n}</b> {t.label}</li>)}
       </ul>
     </section>)
 }
@@ -125,12 +172,12 @@ const REPLY = { yes: 'Coming', no: 'Declined' }
 
 function GuestRow({ guest, copied, onCopy }) {
   return (
-    <li className="guest">
+    <li className={'guest is-' + (guest.rsvp || 'pending')}>
       <div className="g-who">
         <p className="g-name">{guest.name}</p>
         <p className="g-span">{spanLabel(guest)}</p>
       </div>
-      <p className={'g-reply is-' + (guest.rsvp || 'pending')}>{REPLY[guest.rsvp] || 'No reply'}</p>
+      <p className="g-reply">{REPLY[guest.rsvp] || 'No reply'}</p>
       <p className="g-contact">{guest.email || guest.phone || <span className="dim">No contact yet</span>}</p>
       <div className="g-actions">
         <button className="btn line dark small" onClick={() => onCopy('l' + guest.id, inviteUrl(guest.code))}>
