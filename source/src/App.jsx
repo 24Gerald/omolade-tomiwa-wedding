@@ -17,6 +17,8 @@ const Scene = lazy(() => import('./Scene'))
 // which folds every chunk back into one app.js. Removing it needs the deploy to
 // stop hand-copying a single file first.
 const Admin = lazy(() => import('./Admin'))
+// Ushers only. Split out for the same reason as the admin.
+const Scanner = lazy(() => import('./Scanner'))
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 function glOK() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
 
@@ -321,6 +323,7 @@ export default function App() {
   const raised = useRaised(); const setOpen = useUI(s => s.setGiftOpen)
   useReveals()
   if (hash === '#admin') return <Suspense fallback={null}><Admin /></Suspense>
+  if (hash === '#scan') return <Suspense fallback={null}><Scanner /></Suspense>
   if (guest === undefined) return null // still loading; the loader covers this
   return (
     <>

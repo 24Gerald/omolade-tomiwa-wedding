@@ -50,7 +50,8 @@ describe('the admin area', () => {
 
     it('counts heads per event, so the caterer can be told', async () => {
       render(<App />)
-      const heads = await screen.findByRole('region', { name: /headcount/i })
+      await screen.findByText('Ada Obi') // the region renders before the guests arrive
+      const heads = screen.getByRole('region', { name: /headcount/i })
 
       // Ada (all four) + Chidi (reception, afterparty)
       expect(within(heads).getByRole('listitem', { name: /white wedding/i })).toHaveTextContent('1')
@@ -184,7 +185,8 @@ describe('the admin area', () => {
 
     it('summarises who has and has not replied', async () => {
       render(<App />)
-      const heads = await screen.findByRole('region', { name: /headcount/i })
+      await screen.findByText('Ada Obi') // the region renders before the guests arrive
+      const heads = screen.getByRole('region', { name: /headcount/i })
 
       expect(within(heads).getByRole('listitem', { name: /invited/i })).toHaveTextContent('4')
       expect(within(heads).getByRole('listitem', { name: /coming/i })).toHaveTextContent('2')
