@@ -20,7 +20,38 @@ export function codeFromUrl(search = location.search) {
 export async function loadGuest() {
   const code = codeFromUrl()
   if (!code) return null
+  // Dev-only fixtures, so each tier's page can be looked at before the backend
+  // exists: ?i=demo-church, ?i=demo-reception, ?i=demo-afterparty.
+  // import.meta.env.DEV is false in a production build, so this cannot ship.
+  if (import.meta.env.DEV && code.startsWith('demo-')) {
+    const entryPoint = code.slice('demo-'.length)
+    return { code, name: 'Ada Obi', entryPoint, rsvp: 'pending' }
+  }
   // TODO: fetch guests/<code> from Supabase. No backend is configured yet, so
-  // every code currently reads as unrecognised.
+  // every other code reads as unrecognised.
   return null
+}
+
+/**
+ * The answer an email or WhatsApp button is suggesting: 'yes', 'no', or null.
+ *
+ * It only pre-selects. Nothing is ever saved from a URL alone — spam filters and
+ * link previewers fetch URLs unattended, and would otherwise RSVP on the guest's
+ * behalf. The guest still presses a button.
+ */
+export function rsvpIntent(search = location.search) {
+  const want = new URLSearchParams(search).get('rsvp')
+  return want === 'yes' || want === 'no' ? want : null
+}
+
+/**
+ * Record which of their open events a guest will attend.
+ * `answer` is 'yes' or 'no'; `eventIds` is empty when they decline.
+ * Editable indefinitely — a guest may change their mind, and the couple would
+ * rather read it here than in a WhatsApp message.
+ */
+export async function saveRsvp(code, answer, eventIds) {
+  // TODO: update the RSVP columns on guests/<code> in Supabase. Only those
+  // columns are writable by the guest; entry_point is not theirs to change.
+  return { code, answer, eventIds }
 }

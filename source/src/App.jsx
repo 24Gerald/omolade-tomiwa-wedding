@@ -4,10 +4,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import Lenis from 'lenis'
 import qrcode from 'qrcode-generator'
 import { COUPLE, DATE_ISO, DATE_TEXT, VENUE, PHOTOS, GIFTS, PROPOSAL_VIDEO, PROPOSAL_POSTER, NIGHT_PHOTOS, ENTRANCE_PHOTO, naira } from './config'
-import { eventsFor } from './access'
-import { loadGuest } from './guest'
+import { eventsFor, dressFor } from './access'
+import { loadGuest, saveRsvp, rsvpIntent } from './guest'
 import { scroll, useUI } from './store'
-import { register, give, myPass, watch, canEdit } from './data'
+import { give, myPass, watch, canEdit } from './data'
 import { placeholderPhoto } from './paint'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -93,6 +93,27 @@ function Film() {
     </div></section>)
 }
 
+// Lives inside the day section rather than a section of its own: Scene.jsx keys
+// its scroll measurements off a fixed list of section ids, and the dress codes
+// don't need their own 3D treatment.
+function WhatToWear({ guest }) {
+  const codes = dressFor(guest?.entryPoint)
+  if (!codes.length) return null
+  return (
+    <div className="dress-codes">
+      <span className="eyebrow" data-reveal>What to wear</span>
+      {codes.map(c => (
+        <div key={c.id} className="dress" data-reveal>
+          <h3>{c.title}</h3>
+          <p className="dress-when">{c.events.join(' · ')}</p>
+          <p className="muted">{c.note}</p>
+          {c.swatches && <ul className="swatches">{c.swatches.map(s =>
+            <li key={s.hex}><i style={{ background: s.hex }} aria-hidden="true" /><span>{s.name}</span></li>)}</ul>}
+        </div>
+      ))}
+    </div>)
+}
+
 function Day({ guest }) {
   // Only this guest's events are rendered. Anything earlier in the day never
   // enters the DOM — hiding it with CSS would still ship it to them.
@@ -104,6 +125,7 @@ function Day({ guest }) {
       <p className="lede" data-reveal>{VENUE.name}, {VENUE.area}. <span className="muted">{VENUE.note}</span></p>
       <Countdown />
       <ol className="order">{events.map(e => <li key={e.id} data-reveal><time>{e.time}</time><div><h3>{e.title}</h3><p className="muted">{e.note}</p></div></li>)}</ol>
+      <WhatToWear guest={guest} />
     </div></section>)
 }
 
@@ -173,31 +195,69 @@ function GiftSheet({ raised }) {
     </div></div>)
 }
 
-function Register() {
-  const [pass, setPass] = useState(myPass()); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
+// The guest is already on the couple's list, so there is nothing to sign up for.
+// This asks the only question still open: which of their events will they come to.
+// Their pass is here from the moment the page opens, not earned by submitting.
+function Rsvp({ guest }) {
+  const events = eventsFor(guest.entryPoint)
+  // An email button only pre-selects; the guest still presses Confirm.
+  const intent = rsvpIntent()
+  // Default to every event ticked: most guests come to everything they're invited
+  // to, so the common case is one tap. Unticking is easier than ticking.
+  const [coming, setComing] = useState(() =>
+    new Set(intent === 'no' ? [] : guest.rsvpEvents ?? events.map(e => e.id)))
+  const [answer, setAnswer] = useState(guest.rsvp ?? 'pending')
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState('')
   const setOpen = useUI(s => s.setGiftOpen)
-  async function submit(e) {
-    e.preventDefault(); setErr('')
-    if (name.trim().length < 2 || !/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter your full name and a valid email address.'); return }
-    setBusy(true)
-    try { const p = await register(name.trim(), email.trim().toLowerCase()); setPass(p); if (!p.gifted) setTimeout(() => setOpen(true), 1400) }
-    catch { setErr("We couldn't register you just now. Check your connection and try again.") }
+
+  const toggle = id => setComing(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
+  async function send(reply) {
+    setErr(''); setBusy(true)
+    const ids = reply === 'no' ? [] : events.filter(e => coming.has(e.id)).map(e => e.id)
+    try { await saveRsvp(guest.code, reply, ids); setAnswer(reply) }
+    catch { setErr("That didn't save. Check your connection and try again.") }
     setBusy(false)
   }
-  const qr = pass ? (() => { const q = qrcode(0, 'M'); q.addData('OT1:' + pass.id); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) })() : ''
+
+  const qr = (() => { const q = qrcode(0, 'M'); q.addData('OT1:' + guest.code); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) })()
+  const first = guest.name.split(' ')[0]
+  const headline = answer === 'yes' ? 'We have you down.' : answer === 'no' ? 'We will miss you.' : 'Will you be there?'
+
   return (
-    <section id="register" className="sec reg-sec"><div className="reg-bg" aria-hidden="true" /><div className="wrap reg">
-      <div><span className="eyebrow" data-reveal>Register to attend</span><Split as="h2" className="h2 big" text={pass ? 'Your seat is saved.' : 'Will you be there?'} />
-        <p className="lede" data-reveal>{pass ? 'Show this pass at the entrance. It opens the door once, so keep it to yourself.' : 'Add your name and email. We’ll send your personal entry pass, a QR code that works once at the door.'}</p></div>
-      {pass ? <div className="pass"><div className="qr" dangerouslySetInnerHTML={{ __html: qr }} /><div><span className="eyebrow">Admit one</span><h3 className="h3">{pass.name}</h3><p>{DATE_TEXT} &middot; 1:00 PM</p><p className="mono">{pass.id.toUpperCase()}</p>
-        <p className="note">Preview: email delivery switches on when the site goes live, so for now the pass shows here.</p>
-        {!pass.gifted && <button className="btn" onClick={() => setOpen(true)}>Give a gift</button>}</div></div> :
-      <form className="form reg-form" onSubmit={submit}>
-        <label>Full name<input value={name} onChange={e => setName(e.target.value)} autoComplete="name" required /></label>
-        <label>Email<input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></label>
-        {err && <p className="note err">{err}</p>}
-        <button className="btn" disabled={busy}>{busy ? 'Registering…' : 'Register and get my pass'}</button>
-      </form>}
+    <section id="rsvp" className="sec reg-sec"><div className="reg-bg" aria-hidden="true" /><div className="wrap reg">
+      <div>
+        <span className="eyebrow" data-reveal>{first}, you are invited</span>
+        <Split as="h2" className="h2 big" text={headline} />
+        <p className="lede" data-reveal>{answer === 'pending'
+          ? 'Tick the parts of the day you can make. You can change this any time.'
+          : 'Change it whenever you like — just come back to this link.'}</p>
+
+        <form className="rsvp-form" onSubmit={e => { e.preventDefault(); send('yes') }}>
+          <ul className="ticks">{events.map(ev => (
+            <li key={ev.id}><label>
+              <input type="checkbox" checked={coming.has(ev.id)} onChange={() => toggle(ev.id)} />
+              <span>{ev.title}</span><span className="tick-time">{ev.time}</span>
+            </label></li>))}
+          </ul>
+          {err && <p className="note err">{err}</p>}
+          <div className="row">
+            <button className="btn" disabled={busy || coming.size === 0}>{busy ? 'Saving…' : 'Confirm'}</button>
+            <button type="button" className="btn line dark" disabled={busy} onClick={() => send('no')}>I can't make it</button>
+          </div>
+        </form>
+      </div>
+
+      <div className="pass">
+        <div className="qr" dangerouslySetInnerHTML={{ __html: qr }} />
+        <div>
+          <span className="eyebrow">Admit one</span>
+          <h3 className="h3">{guest.name}</h3>
+          <p>{DATE_TEXT} &middot; from {events[0]?.time}</p>
+          <p className="mono">{guest.code.toUpperCase()}</p>
+          <p className="note">This pass admits one person. Please keep it to yourself.</p>
+          <button className="btn" onClick={() => setOpen(true)}>Give a gift</button>
+        </div>
+      </div>
     </div></section>)
 }
 
@@ -259,7 +319,7 @@ export default function App() {
       <SmoothScroll />
       {!reduced && <Loader />}
       {gl && <div className="canvas"><Suspense fallback={null}><Scene /></Suspense></div>}
-      <header className="nav"><button className="mark" onClick={() => goto('hero')}>{COUPLE.monogram}</button><nav><button onClick={() => goto('day')}>The day</button><button onClick={() => goto('register')}>Register</button>{owner && <a href="#dashboard">Dashboard</a>}</nav></header>
+      <header className="nav"><button className="mark" onClick={() => goto('hero')}>{COUPLE.monogram}</button><nav><button onClick={() => goto('day')}>The day</button><button onClick={() => goto('rsvp')}>RSVP</button>{owner && <a href="#dashboard">Dashboard</a>}</nav></header>
       <button className="gift-fab" onClick={() => setOpen(true)}>Gift list</button>
       <main className={gl ? 'has-gl' : 'no-gl'}>
         <section id="hero" className="sec hero">
@@ -275,7 +335,7 @@ export default function App() {
         <Film />
         <Day guest={guest} />
         <GiftRoom gl={gl} raised={raised} />
-        <Register />
+        <Rsvp guest={guest} />
         <footer className="foot"><span>{COUPLE.monogram}</span><span>{DATE_TEXT}</span></footer>
       </main>
       <GiftSheet raised={raised} />

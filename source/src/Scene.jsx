@@ -9,8 +9,8 @@ import { useMats, Rings, Product, Plinth } from './models'
 import { PHOTOS, ENTRANCE_PHOTO, GIFTS } from './config'
 import { placeholderPhoto } from './paint'
 
-const SECTIONS = ['hero', 'entrance', 'life', 'film', 'day', 'gifts', 'register']
-const BG = { hero: '#f3efe7', entrance: '#f3efe7', life: '#16110e', film: '#16110e', day: '#f3efe7', gifts: '#4a141c', register: '#f3efe7' }
+const SECTIONS = ['hero', 'entrance', 'life', 'film', 'day', 'gifts', 'rsvp']
+const BG = { hero: '#f3efe7', entrance: '#f3efe7', life: '#16110e', film: '#16110e', day: '#f3efe7', gifts: '#4a141c', rsvp: '#f3efe7' }
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const smooth = t => t * t * (3 - 2 * t)
 const tmpC = new THREE.Color(), accC = new THREE.Color()
@@ -53,7 +53,7 @@ function RingsGroup({ m }) {
   const ref = useRef(), spin = useRef()
   const { viewport } = useThree()
   useFrame((st, dt) => {
-    const h = scroll.sections.hero || { vis: 1, c: 0 }, r = scroll.sections.register || { vis: 0, c: 0 }
+    const h = scroll.sections.hero || { vis: 1, c: 0 }, r = scroll.sections.rsvp || { vis: 0, c: 0 }
     const useReg = r.vis > h.vis, s = useReg ? r : h
     const g = ref.current; g.visible = s.vis > .02 && !useReg
     if (!g.visible) return
@@ -154,7 +154,7 @@ function Showroom({ m }) {
   const setGiftIndex = useUI(s => s.setGiftIndex)
   const GAP = 7
   useFrame((st, dt) => {
-    const s = scroll.sections.gifts || { vis: 0, p: 0 }, rg = scroll.sections.register || { vis: 0 }
+    const s = scroll.sections.gifts || { vis: 0, p: 0 }, rg = scroll.sections.rsvp || { vis: 0 }
     ref.current.visible = s.vis > .01 && rg.vis < .5; if (!ref.current.visible) return
     const portrait = viewport.aspect < .9, n = GIFTS.length
     const seg = s.p * (n - 1), i = Math.min(Math.floor(seg), n - 2), t = seg - i

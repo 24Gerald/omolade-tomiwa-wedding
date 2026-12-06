@@ -1,14 +1,24 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { loadGuest } from '../src/guest'
+import { loadGuest, saveRsvp } from '../src/guest'
 import App from '../src/App'
 
-vi.mock('../src/guest')
+// Partial mock: the network calls are stubbed, but the URL parsing stays real
+// so the email deep-link behaviour is genuinely under test.
+vi.mock('../src/guest', async importOriginal => ({
+  ...(await importOriginal()),
+  loadGuest: vi.fn(),
+  saveRsvp: vi.fn()
+}))
 
 const guest = over => ({ name: 'Ada Obi', code: 'ada7f3k', entryPoint: 'church', ...over })
 
 describe('the guest page', () => {
-  beforeEach(() => vi.resetAllMocks())
+  beforeEach(() => {
+    vi.resetAllMocks()
+    window.history.replaceState({}, '', '/')
+  })
 
   it('keeps the church away from a guest invited from the reception', async () => {
     loadGuest.mockResolvedValue(guest({ entryPoint: 'reception' }))
@@ -17,6 +27,70 @@ describe('the guest page', () => {
     expect(await screen.findByRole('heading', { name: /reception/i })).toBeInTheDocument()
     expect(screen.queryByText(/white wedding/i)).not.toBeInTheDocument()
     expect(screen.queryByText('1:00 PM')).not.toBeInTheDocument()
+  })
+
+  it('gives a church guest the colour theme for the day, and free rein at the after party', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'church' }))
+    render(<App />)
+
+    expect(await screen.findByText(/colour theme/i)).toBeInTheDocument()
+    expect(screen.getByText(/wear anything/i)).toBeInTheDocument()
+  })
+
+  it('never mentions the colour theme to a guest who is only coming to the after party', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'afterparty' }))
+    render(<App />)
+
+    expect(await screen.findByText(/wear anything/i)).toBeInTheDocument()
+    expect(screen.queryByText(/colour theme/i)).not.toBeInTheDocument()
+  })
+
+  it('offers a reception guest a tick for each event they may attend, and no sign-up form', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'reception' }))
+    render(<App />)
+
+    expect(await screen.findByRole('checkbox', { name: /reception/i })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /mocktails/i })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: /after party/i })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /white wedding/i })).not.toBeInTheDocument()
+
+    // They are already on the list; there is nothing to register for.
+    expect(screen.queryByRole('button', { name: /register/i })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^email$/i)).not.toBeInTheDocument()
+  })
+
+  it('saves only the events the guest left ticked', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'reception' }))
+    saveRsvp.mockResolvedValue({})
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('checkbox', { name: /mocktails/i }))
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }))
+
+    expect(saveRsvp).toHaveBeenCalledWith('ada7f3k', 'yes', ['reception', 'afterparty'])
+  })
+
+  it('sends no events at all when a guest declines', async () => {
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'church' }))
+    saveRsvp.mockResolvedValue({})
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: /can't make it/i }))
+
+    expect(saveRsvp).toHaveBeenCalledWith('ada7f3k', 'no', [])
+  })
+
+  it('pre-selects a decline from an email link, but never submits it unprompted', async () => {
+    window.history.replaceState({}, '', '/?i=ada7f3k&rsvp=no')
+    loadGuest.mockResolvedValue(guest({ entryPoint: 'reception' }))
+    render(<App />)
+
+    expect(await screen.findByRole('checkbox', { name: /reception/i })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /after party/i })).not.toBeChecked()
+    // A link preview or spam scanner fetching the URL must not RSVP for them.
+    expect(saveRsvp).not.toHaveBeenCalled()
   })
 
   it('asks for an invitation, and gives away nothing, when there is no usable code', async () => {
