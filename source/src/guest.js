@@ -33,6 +33,15 @@ export async function loadGuest() {
 }
 
 /**
+ * A guest's invitation link. The single definition — nothing else builds this
+ * URL by hand, so moving to a custom domain is one edit here.
+ */
+export function inviteUrl(code) {
+  const { origin, pathname } = location
+  return `${origin}${pathname}?${PARAM}=${encodeURIComponent(code)}`
+}
+
+/**
  * The answer an email or WhatsApp button is suggesting: 'yes', 'no', or null.
  *
  * It only pre-selects. Nothing is ever saved from a URL alone — spam filters and

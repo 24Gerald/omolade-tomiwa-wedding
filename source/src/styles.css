@@ -121,6 +121,30 @@ main { position: relative; z-index: 1; }
 .ticks label > span:first-of-type { font-family: var(--display); font-size: 21px; font-weight: 600; }
 .tick-time { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; opacity: .6; }
 
+/* Admin */
+.admin-gate { min-height: 100svh; display: grid; place-items: center; padding: 24px; }
+.admin-gate .form { width: min(360px, 100%); }
+.admin { min-height: 100svh; padding: 0 max(20px, env(safe-area-inset-left, 0px)) 80px; max-width: 1240px; margin: 0 auto; }
+.admin-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 24px 0; border-bottom: 1px solid var(--line); }
+.admin-sec { padding: 36px 0; border-bottom: 1px solid var(--line); }
+.admin-sec > .h3 { margin-top: 0; }
+.tally { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 4px; }
+.tally li { padding: 14px 0; border-top: 1px solid var(--line); }
+.tally b { display: block; font-family: var(--display); font-weight: 600; font-size: 38px; line-height: 1; font-variant-numeric: tabular-nums; }
+.tally span { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; opacity: .6; }
+.muted-tally b { font-size: 26px; opacity: .75; }
+.add-guest { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; align-items: end; margin: 20px 0 28px; padding: 18px; background: #0000000a; border: 1px solid var(--line); }
+.add-guest label { display: grid; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.add-guest input, .add-guest select, .sheet select { font-family: var(--body); font-size: 15px; letter-spacing: 0; text-transform: none; background: transparent; border: 0; border-bottom: 1px solid var(--line); padding: 9px 0; border-radius: 0; }
+.sheet label { display: grid; gap: 6px; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; }
+.row-actions { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.reply-yes { color: #2f6b45; font-weight: 600; }
+.reply-no { opacity: .55; }
+.reply-pending { color: var(--wine-2); font-weight: 600; }
+.sent { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; opacity: .5; }
+.count-line { font-size: 17px; margin: 4px 0; }
+@media (max-width: 700px) { .admin-sec { padding: 24px 0; } }
+
 /* gift room */
 .gift-stage { grid-template-rows: auto 1fr auto; }
 .gift-head { max-width: 560px; }

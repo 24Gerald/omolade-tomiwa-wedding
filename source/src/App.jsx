@@ -7,11 +7,16 @@ import { COUPLE, DATE_ISO, DATE_TEXT, VENUE, PHOTOS, GIFTS, PROPOSAL_VIDEO, PROP
 import { eventsFor, dressFor } from './access'
 import { loadGuest, saveRsvp, rsvpIntent } from './guest'
 import { scroll, useUI } from './store'
-import { give, myPass, watch, canEdit } from './data'
+import { give, myPass, watch } from './data'
 import { placeholderPhoto } from './paint'
 
 gsap.registerPlugin(ScrollTrigger)
 const Scene = lazy(() => import('./Scene'))
+// Split out so guests need not download the couple's admin area. NOTE: this is
+// not yet true in production — vite.config.js still sets inlineDynamicImports,
+// which folds every chunk back into one app.js. Removing it needs the deploy to
+// stop hand-copying a single file first.
+const Admin = lazy(() => import('./Admin'))
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 function glOK() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
 
@@ -261,20 +266,6 @@ function Rsvp({ guest }) {
     </div></section>)
 }
 
-function Dashboard({ raised }) {
-  const [rows, setRows] = useState([]); const [cs, setCs] = useState([])
-  useEffect(() => watch('guests', setRows), []); useEffect(() => watch('contribs', setCs), [])
-  const total = cs.reduce((a, c) => a + (Number(c.amount) || 0), 0)
-  return (
-    <div className="dash"><div className="wrap">
-      <a href="#" className="btn line dark small">Back to the site</a>
-      <h2 className="h2">Registrations and gifts</h2>
-      <div className="stats"><div><b>{rows.length}</b><span>registered</span></div><div><b>{rows.filter(r => r.gifted).length}</b><span>have given</span></div><div><b>{naira(total)}</b><span>gifts (test)</span></div></div>
-      <div className="tablewrap"><table><thead><tr><th>Name</th><th>Email</th><th>Registered</th><th>Gave</th></tr></thead><tbody>{rows.slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map(r => <tr key={r.id}><td>{r.name}</td><td>{r.email}</td><td>{r.createdAt ? new Date(r.createdAt).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' }) : ''}</td><td>{r.gifted ? 'Yes' : ''}</td></tr>)}</tbody></table></div>
-      <div className="tablewrap"><table><thead><tr><th>From</th><th>Gift</th><th>Amount</th><th>Note</th></tr></thead><tbody>{cs.slice().reverse().map(c => <tr key={c.id}><td>{c.name || 'Anonymous'}</td><td>{GIFTS.find(g => g.id === c.giftId)?.name || c.giftId}</td><td>{naira(c.amount)}</td><td>{c.message}</td></tr>)}</tbody></table></div>
-    </div></div>)
-}
-
 // Takes the RSVP's place for anyone without a usable invite code. They still get
 // the whole site — the story, the photographs, the film, the date and venue, the
 // gift list. What they don't get is the running order, the dress code and the
@@ -310,21 +301,21 @@ function confetti() {
 
 export default function App() {
   const [gl] = useState(() => !reduced && glOK())
-  const [hash, setHash] = useState(location.hash); const [owner, setOwner] = useState(false)
+  const [hash, setHash] = useState(location.hash)
   // undefined while loading, null when there is no usable invite code.
   const [guest, setGuest] = useState(undefined)
   useEffect(() => { loadGuest().then(setGuest, () => setGuest(null)) }, [])
-  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); canEdit().then(setOwner); if (!gl) useUI.getState().setReady(true); return () => removeEventListener('hashchange', f) }, [gl])
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); if (!gl) useUI.getState().setReady(true); return () => removeEventListener('hashchange', f) }, [gl])
   const raised = useRaised(); const setOpen = useUI(s => s.setGiftOpen)
   useReveals()
-  if (hash === '#dashboard' && owner) return <Dashboard raised={raised} />
+  if (hash === '#admin') return <Suspense fallback={null}><Admin /></Suspense>
   if (guest === undefined) return null // still loading; the loader covers this
   return (
     <>
       <SmoothScroll />
       {!reduced && <Loader />}
       {gl && <div className="canvas"><Suspense fallback={null}><Scene /></Suspense></div>}
-      <header className="nav"><button className="mark" onClick={() => goto('hero')}>{COUPLE.monogram}</button><nav><button onClick={() => goto('day')}>The day</button><button onClick={() => goto('rsvp')}>RSVP</button>{owner && <a href="#dashboard">Dashboard</a>}</nav></header>
+      <header className="nav"><button className="mark" onClick={() => goto('hero')}>{COUPLE.monogram}</button><nav><button onClick={() => goto('day')}>The day</button><button onClick={() => goto('rsvp')}>RSVP</button></nav></header>
       <button className="gift-fab" onClick={() => setOpen(true)}>Gift list</button>
       <main className={gl ? 'has-gl' : 'no-gl'}>
         <section id="hero" className="sec hero">
